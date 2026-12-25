@@ -2,7 +2,7 @@ extends Node3D
 ## Sheru Bhai's Golden City: player, crime and police, missions, input.
 var world; var hud; var cam:Camera3D; var pl:CharacterBody3D; var ch:Chara; var veh:Vehicle; var vehicles:=[]; var npcs:=[]; var flame:StandardMaterial3D; var focus:=Vector3.ZERO
 var yaw:=PI; var pitch:=-.12; var dist:=4.6; var shake:=0.; var vy:=0.; var stars:=0; var heat:=0.; var panic:=0.; var money:=999.0; var gun_i:=-1; var gun_t:=0.; var guns:=[]; var aim:=false; var started:=false; var quiet:=0.; var sheltered:=0.; var fps_low:=0.; var tier:=2; var spawn_t:=0.; var cop_t:=0.; var heli:Vehicle; var son:Npc; var voice:AudioStreamPlayer; var music:AudioStreamPlayer; var engine:AudioStreamPlayer; var siren:AudioStreamPlayer; var rainp:AudioStreamPlayer; var S:={}; var pool:=[]; var pi:=0; var said:=0.; var race:=[]; var race_i:=-1; var race_t:=0.; var ringm; var tracers:=[]; var touch:=false; var kills:=0; var zone:=""; var cast:=[]; var test:=""; var clipcd:=0.; var beam:SpotLight3D; var airpose:=0.
-const GUNS:=[["Pistol","pistol",.28,1,"gun"],["Golden Rifle","rifle",.1,1,"gun"],["Shotgun","shotgun",.75,7,"shotgun"],["Sniper","sniper",1.1,1,"shotgun"],["Rocket","rocket",1.1,0,"boom"],["Minigun","minigun",.055,1,"gun"]]
+const GUNS:=[["Pistol","pistol",.28,1,"gun"],["Golden Rifle","rifle",.1,1,"rifle"],["Shotgun","shotgun",.75,7,"shotgun"],["Sniper","sniper",1.1,1,"sniper"],["Rocket","rocket",1.1,0,"boom"],["Minigun","minigun",.055,1,"mini"]]
 const CIV:=["goldlion","tiger","leopard","elephant","bear","zebra","donkey","giraffe","rhino","wolf","fox","croc","hippo","rabbit","cat","bull","goat","ram","monkey","peacock","rooster","deer","snake_man","snake_lady","cobra"]
 const POL:=["pol_tiger","pol_rhino","pol_bear","pol_elephant","pol_wolf","pol_panther","pol_bull","pol_snake"]
 const HELLO:=[["Salaam, Sheru Bhai!","salaam"],["Namaste, King!","namaste"],["Sheru Bhai zindabad!","zindabad"],["Bhai, ek selfie?","selfie"],["King aa gaya!","king"],["Bhai ka swag dekho!","swag"],["Respect, Bhai!","respect"],["Aap mahaan ho, Bhai!","mahaan"],["Kaise ho, Sheru Bhai?","kaise"],["Bhai, chai piyoge?","chai"],["Sheher ki shaan, Sheru Bhai!","shaan"],["Kya suit hai, Bhai!","suit"]]
@@ -20,15 +20,15 @@ func _ready()->void:
 	randomize(); for a in OS.get_cmdline_user_args(): if a.begins_with("test="): test=a.substr(5)
 	for a in [["fw",[KEY_W,KEY_UP]],["bk",[KEY_S,KEY_DOWN]],["lf",[KEY_A,KEY_LEFT]],["rt",[KEY_D,KEY_RIGHT]],["up",[KEY_SPACE]],["dn",[KEY_SHIFT]],["use",[KEY_E,KEY_ENTER]],["fly",[KEY_F]],["gun",[KEY_Q]],["phone",[KEY_P,KEY_TAB]],["talk",[KEY_T]],["horn",[KEY_H]],["roar",[KEY_R]],["song",[KEY_M]],["fire",[1]],["aim",[2]]]: act(a[0],a[1])
 	flame=StandardMaterial3D.new(); flame.shading_mode=0; flame.albedo_color=Color(1.,.62,.15,.75); flame.transparency=1; flame.blend_mode=1
-	for n in ["gun","shotgun","boom","click","coin","whoosh","horn","splash","thunder","roar","ping","win","jump","land","cardoor","ding","reload","sit","firework"]: S[n]=load("res://audio/%s.wav"%n)
-	for n in ["stone","grass","wood","water"]: for i in 3: S["step_%s%d"%[n,i]]=load("res://audio/step_%s%d.wav"%[n,i])
+	for n in ["gun","shotgun","boom","click","coin","whoosh","horn","splash","thunder","roar","ping","win","jump","land","cardoor","ding","reload","sit","firework","rifle","sniper","mini","crash","thud"]: S[n]=load("res://audio/%s.wav"%n)
+	for n in ["stone","grass","wood","water"]: for i in 5: S["step_%s%d"%[n,i]]=load("res://audio/step_%s%d.wav"%[n,i])
 	for h in HELLO: for q in ["_m","_f"]: V[h[1]+q]=load("res://audio/v/%s%s.wav"%[h[1],q])
 	for n in ["p_stop","p_hands","p_catch","p_sorry","scream_m","scream_f","lioness","elder","cub","take_m"]: V[n]=load("res://audio/v/%s.wav"%n)
 	for i in 4: var q:=AudioStreamPlayer3D.new(); q.unit_size=7.; q.max_distance=60.; q.attenuation_filter_cutoff_hz=20500.; q.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(q); mouths.append(q)
 	for i in 4: var q:=AudioStreamPlayer3D.new(); q.unit_size=4.; q.max_distance=22.; q.attenuation_filter_cutoff_hz=20500.; q.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(q); feet.append(q)
 	for n in ["birds","city","river","night","wind"]: amb[n]=player_of("res://audio/%s.wav"%n,true); amb[n].volume_db=-60.
 	for i in 10: var p:=AudioStreamPlayer.new(); add_child(p); pool.append(p)
-	voice=player_of("res://audio/voice1.mp3",false); music=player_of("res://audio/anthem.mp3",true); music.volume_db=-9; engine=player_of("res://audio/engine.wav",true); siren=player_of("res://audio/siren.wav",true); siren.volume_db=-16; rainp=player_of("res://audio/rain.wav",true); rainp.volume_db=-14
+	voice=player_of("res://audio/voice1.mp3",false); music=player_of("res://audio/anthem.mp3",true); music.volume_db=-9; engine=player_of("res://audio/engine.wav",true); siren=player_of("res://audio/siren.wav",true); siren.volume_db=-16; rainp=player_of("res://audio/rain.wav",true); rainp.volume_db=-8; buses()
 	world=load("res://scripts/world.gd").new(); add_child(world); world.build(self)
 	cam=Camera3D.new(); cam.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.fov=66; cam.far=1900; cam.near=.3; add_child(cam); cam.current=true
 	pl=CharacterBody3D.new(); pl.collision_layer=8; pl.collision_mask=1|4|32; pl.floor_snap_length=.45; pl.floor_max_angle=1.; add_child(pl); var cs:=CollisionShape3D.new(); var k:=CapsuleShape3D.new(); k.radius=.36; k.height=1.95; cs.shape=k; cs.position.y=.98; pl.add_child(cs)
@@ -46,6 +46,15 @@ func _ready()->void:
 	if test!="": var t=load("res://tests/auto.gd").new(); t.m=self; add_child(t)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("flow="): var f=load("res://tests/flow.gd").new(); f.m=self; f.how=a.substr(5); add_child(f)
 	if OS.get_cmdline_user_args().has("pose"): var f=load("res://tests/posecam.gd").new(); f.m=self; add_child(f)
+# the game's sounds and the animals' voices each have their own loudness, set on Sheru's phone. His song is separate
+var loud:=0; var chatty:=1; var last_step:=-1; var said_t:=0.
+func buses()->void:
+	for n in ["Sounds","Voices"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count-1,n)
+	for a in [engine,siren,rainp]+pool+feet+amb.values(): a.bus="Sounds"
+	for a in mouths: a.bus="Voices"
+	set_loud(loud); set_chatty(chatty)
+func set_loud(i:int)->void: loud=i; var b:=AudioServer.get_bus_index("Sounds"); AudioServer.set_bus_mute(b,i==2); AudioServer.set_bus_volume_db(b,[0.,-9.,-9.][i])
+func set_chatty(i:int)->void: chatty=i; var b:=AudioServer.get_bus_index("Voices"); AudioServer.set_bus_mute(b,i==2)
 func player_of(p:String,lp:bool)->AudioStreamPlayer:
 	var a:=AudioStreamPlayer.new(); var s=load(p)
 	if lp:
@@ -60,28 +69,42 @@ var heard:={}; var V:={}; var mouths:=[]; var feet:=[]; var fi:=0; var amb:={}; 
 # an animal speaks from its own place in the street. Only one speaks at a time, so the words stay clear
 func speak(x,key:String,first:=false)->bool:
 	if not started or (hush>0. and not first) or not V.has(key): return false
+	if x and not first and test=="" and Time.get_ticks_msec()*.001-said_t<[6.,14.,6.][chatty] and not (key.begins_with("p_") or key.begins_with("scream")): return false # passers-by leave some quiet between them
+	said_t=Time.get_ticks_msec()*.001
 	if test!="": heard[key]=1
 	var p=mouths[0]
 	for q in mouths: if not q.playing: p=q; break
-	p.stream=V[key]; p.pitch_scale=PITCH.get(x.who,1.) if x else 1.; p.volume_db=5.; p.global_position=x.global_position+Vector3(0,1.6,0) if x else focus; p.play(); hush=p.stream.get_length()/p.pitch_scale+.35
+	p.stream=V[key]; p.pitch_scale=PITCH.get(x.who,1.) if x else 1.; p.volume_db=0. if first else -3.; p.global_position=x.global_position+Vector3(0,1.6,0) if x else focus; p.play(); hush=p.stream.get_length()/p.pitch_scale+.35
 	if x: x.c.speaking=hush-.3
 	return true
 func voice_of(x)->String: return "_f" if x.who in LADY else "_m"
 func step(p:Vector3,mine:bool,big:=1.,run:=false)->void:
 	if not started: return
-	var n:="step_%s%d"%[world.surface(p),randi()%3]
-	if mine: sfx(n,-7. if run else -11.,randf_range(.94,1.06)*big); return
-	fi=(fi+1)%feet.size(); var q=feet[fi]; q.stream=S[n]; q.pitch_scale=randf_range(.92,1.08)*big; q.volume_db=-9.; q.global_position=p; q.play()
+	var k:=(last_step+1+randi()%4)%5; last_step=k; var n:="step_%s%d"%[world.surface(p),k] # never the same step twice running
+	if mine: sfx(n,randf_range(-6.,-3.) if run else randf_range(-11.,-8.),randf_range(.95,1.05)*big); return
+	fi=(fi+1)%feet.size(); var q=feet[fi]; q.stream=S[n]; q.pitch_scale=randf_range(.93,1.06)*big; q.volume_db=-7.; q.global_position=p; q.play()
 # the living sound of the place: birds by day, crickets by night, the river, the streets and the wind
 func ambience(dt:float)->void:
 	hush-=dt; shout-=dt; amb_t-=dt
 	if amb_t>0.: return
 	amb_t=.1; var ins:float=world.inside; var I:Rect2=world.IN; var q:=Vector2(focus.x,focus.z); var e:=minf(minf(q.x-I.position.x,I.end.x-q.x),minf(q.y-I.position.y,I.end.y-q.y)); var dry:bool=world.weather in ["clear","gold","cloudy"]; var high:=clampf(focus.y/70.,0.,1.)
-	var sp:=absf(veh.speed) if veh else 0.; var L:={"birds":(1.-world.night)*float(dry)*(1.-high)*.5,"night":world.night*float(dry)*(1.-high)*.4,"city":clampf((focus.z+20.)/60.,.15,1.)*(1.-high*.6)*.45,"river":clampf(1.-e/45.,0.,1.)*(1.-high)*.55,"wind":clampf(high*.6+sp/70.,0.,1.)*.6}
+	var sp:=absf(veh.speed) if veh else 0.; var L:={"birds":(1.-world.night)*float(dry)*(1.-high)*.45,"night":world.night*float(dry)*(1.-high)*.35,"city":clampf((focus.z+20.)/60.,.15,1.)*(1.-high*.6)*.5,"river":clampf(1.-e/45.,0.,1.)*(1.-high)*.55,"wind":clampf(high*.6+sp/70.,0.,1.)*.6}
 	for n in L:
 		var a=amb[n]; var v:float=L[n]*(1.-ins*.8)*(.5 if song_on else 1.); var db:=linear_to_db(maxf(v,.0005)); a.volume_db=move_toward(a.volume_db,db-4.,4.)
 		if v>.01 and not a.playing: a.play()
 		elif v<=.01 and a.playing and a.volume_db<-48.: a.stop()
+# a car changes gear: the engine climbs, drops and climbs again, and it works harder when he presses on
+var rev:=0.
+func engine_note(dt:float,push:float,lift:bool)->void:
+	var sp:=absf(veh.speed); var pt:=1.; var db:=-10.
+	if veh.kind=="heli": pt=.92+.1*float(lift)+sp/400.; db=-5.
+	elif veh.kind=="plane": pt=.8+sp/220.; db=-5.
+	else:
+		var top:=0.; var bot:=0.
+		for g in [9.,19.,32.,48.,70.,110.]: bot=top; top=g; if sp<g: break
+		var want:=clampf((sp-bot)/(top-bot),0.,1.)*(.55 if bot>0. else .7)+(.3 if bot>0. else 0.); if veh.flying: want=clampf(sp/70.,.15,.8)
+		rev=lerpf(rev,want,1.-exp(-dt*7.)); pt=.62+rev*.95; db=-11.+4.*absf(push)+rev*2.
+	engine.pitch_scale=lerpf(engine.pitch_scale,pt,1.-exp(-dt*8.)); engine.volume_db=lerpf(engine.volume_db,db,1.-exp(-dt*5.))
 # the song plays only when its own button is pressed
 func flip_song()->void:
 	song_on=not song_on
@@ -122,7 +145,7 @@ func warm()->void:
 		for c in st.get_children(): c.queue_free()
 	for q in [world.rain,world.snowp,world.goldp]: q.emitting=false
 	beam.visible=false; st.queue_free()
-	for q in S.values()+V.values()+[music.stream,engine.stream,siren.stream,rainp.stream]+["rotor","jetloop"].map(func(x): keep.append(load("res://audio/%s.wav"%x)); return keep[-1])+["voice1","voice2","son","hook"].map(func(x): keep.append(load("res://audio/%s.mp3"%x)); return keep[-1]):
+	for q in S.values()+V.values()+[music.stream,engine.stream,siren.stream,rainp.stream]+["rotor","jetloop","bike"].map(func(x): keep.append(load("res://audio/%s.wav"%x)); return keep[-1])+["voice1","voice2","son","hook"].map(func(x): keep.append(load("res://audio/%s.mp3"%x)); return keep[-1]):
 		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(q): AudioServer.register_stream_as_sample(q); await get_tree().process_frame
 	# look round the real city once, then time it and choose the quality this phone can hold
 	for i in 8: if Time.get_ticks_msec()-began<30000 and not started: cam.position=Vector3(0,6,90); cam.basis=Basis(Vector3.UP,i*TAU/8.); await get_tree().process_frame
@@ -217,7 +240,7 @@ func clear_wanted()->void:
 func cop_shot(from:Vector3,_x)->void:
 	var to:=focus+Vector3(randf_range(-.5,.5),1.2+randf_range(-.4,.6),randf_range(-.5,.5)); tracer(from,to,Color(1,.9,.6)); sfx("gun",-12,randf_range(.8,1.)); spark(to); if randf()<.35: sfx("ping",-10,randf_range(.8,1.3)); hud.untouch()
 func police(dt:float)->void:
-	siren.volume_db=-18; var ch_:=0; for v in vehicles: if v.ai=="chase": ch_+=1
+	siren.volume_db=-12; var ch_:=0; for v in vehicles: if v.ai=="chase": ch_+=1
 	if stars>0 and ch_>0 and not siren.playing and started: siren.play()
 	if (stars==0 or ch_==0) and siren.playing: siren.stop()
 	if stars==0:
@@ -313,7 +336,7 @@ func enter(v:Vehicle)->void:
 	if v.ai=="traffic" and v.cops==0: hud.toast("Citizen: Le jao Bhai, aapki hi gaadi hai!"); speak(null,"take_m",true)
 	veh=v; v.ai=""; v.driver=true; v.knock=Vector3.ZERO; pl.collision_layer=0; pl.collision_mask=0; pl.visible=true; for g in guns: g.visible=false
 	v.clear_glass(); v.seat(pl,ch); ch.animate(1.); pl.reset_physics_interpolation()
-	sfx("cardoor" if v.kind!="bike" else "click"); hud.vehicle(v); dist=v.hs.z*2.1+3.4; yaw=v.rotation.y+PI; pitch=-.16; engine.stream=load("res://audio/%s.wav"%{"heli":"rotor","plane":"jetloop"}.get(v.kind,"engine")); loopit(engine.stream); if started: engine.play()
+	sfx("cardoor" if v.kind!="bike" else "click"); hud.vehicle(v); dist=v.hs.z*2.1+3.4; yaw=v.rotation.y+PI; pitch=-.16; engine.stream=load("res://audio/%s.wav"%{"heli":"rotor","plane":"jetloop","bike":"bike"}.get(v.kind,"engine")); loopit(engine.stream); if started: engine.play()
 	if gun_i<0: pass
 func loopit(s)->void: s.loop_mode=AudioStreamWAV.LOOP_FORWARD; s.loop_end=int(s.get_length()*s.mix_rate)
 func leave()->void:
@@ -387,8 +410,8 @@ func _physics_process(dt:float)->void:
 	if fire: shoot()
 	if veh: 
 		veh.drive(dt,Vector2(inp.x,inp.y),P.call("up"),P.call("dn")); veh.seat(pl,ch); ch.animate(dt)
-		if absf(veh.speed)>7. and focus.y<3.: for x in npcs.duplicate(): if not x.dead and not x.fam and x.global_position.distance_to(focus+veh.global_basis.z*veh.hs.z*.5*signf(veh.speed))<veh.hs.x+1.3: x.die(veh.global_basis.z*veh.speed*.55+Vector3(0,6,0)); sfx("shotgun",-10,1.6)
-		engine.pitch_scale=clampf(.6+absf(veh.speed)/55.*1.1,.5,2.2); engine.volume_db=-17 if veh.kind!="heli" else -12
+		if absf(veh.speed)>7. and focus.y<3.: for x in npcs.duplicate(): if not x.dead and not x.fam and x.global_position.distance_to(focus+veh.global_basis.z*veh.hs.z*.5*signf(veh.speed))<veh.hs.x+1.3: x.die(veh.global_basis.z*veh.speed*.55+Vector3(0,6,0)); sfx("thud",-2.,randf_range(.9,1.1))
+		engine_note(dt,inp.y,P.call("up") or P.call("dn"))
 		beam.visible=world.night>.3 or world.dk>.6; beam.light_energy=7.; var vb:=veh.global_basis; beam.global_position=veh.global_position+vb.z*(veh.hs.z+.1)+Vector3(0,.75,0); beam.global_basis=Basis.looking_at((vb.z-vb.y*.13).normalized(),Vector3.UP)
 	else: walk(dt,inp,upnow,P.call("dn") or inp.length()>1.05,fire)
 	focus=veh.global_position if veh else pl.global_position

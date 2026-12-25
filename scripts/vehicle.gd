@@ -65,7 +65,7 @@ func drive(dt:float,inp:Vector2,up:bool,down:bool)->void:
 		velocity=f*speed+Vector3(0,vy,0); var want:=absf(speed); move_and_slide(); 
 		if is_on_wall():
 			var hv:=Vector2(get_real_velocity().x,get_real_velocity().z).length()
-			if want-hv>9.: m.sfx("shotgun",-9); m.shake=minf(.5,want*.012)
+			if want-hv>9.: m.sfx("crash",clampf((want-hv)*.4-10.,-8.,1.)); m.shake=minf(.5,want*.012)
 			speed=signf(speed)*minf(absf(speed),hv+1.)
 	for i in get_slide_collision_count():
 		var o=get_slide_collision(i).get_collider()

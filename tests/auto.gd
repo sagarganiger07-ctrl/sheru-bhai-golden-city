@@ -358,3 +358,15 @@ func cnt()->void: # how many sounds begin in ten seconds of walking
 			if a.playing and (not was.has(a) or pos<was[a]-.001) and a.stream: var k:String=a.stream.resource_path.get_file(); c[k]=c.get(k,0)+1
 			was[a]=pos
 	print("COUNT ",c); done()
+func mix()->void: # a short scene for listening to the balance: the recording goes to user://mix.wav
+	var rec:=AudioEffectRecord.new(); AudioServer.add_bus_effect(0,rec); rec.set_recording_active(true); var t0:=Time.get_ticks_msec()
+	var T:=func(n): print("AT %.2f %s"%[(Time.get_ticks_msec()-t0)*.001,n])
+	var go:=func(n:int): for i in n: await get_tree().physics_frame
+	m.world.auto_time=false; m.people(false); m.traffic_on=false; m.started=true; m.teleport(Vector3(9,.3,40)); m.yaw=PI; await go.call(90)
+	T.call("street"); await go.call(180); T.call("walk"); m.set_meta("inp",Vector2(0,.6)); await go.call(240); T.call("run"); m.set_meta("inp",Vector2(0,1.2)); await go.call(200); m.set_meta("inp",Vector2.ZERO); await go.call(60)
+	T.call("jump"); await tap("up"); await go.call(100); T.call("pistol"); m.select_gun(0); await go.call(60); m.shoot(); await go.call(100); m.select_gun(-1); await go.call(50)
+	T.call("voice"); var x=m.person("tiger",m.pl.global_position+Vector3(2,0,2),0.); m.hush=0.; m.speak(x,"namaste_m",true); await go.call(150); x.queue_free(); m.npcs.erase(x)
+	T.call("car"); var v=m.spawn("royal",m.pl.global_position+Vector3(-7,.5,4),0.); await go.call(20); m.enter(v); await go.call(60); m.set_meta("inp",Vector2(0,1)); await go.call(420); T.call("end"); rec.set_recording_active(false); var W:=rec.get_recording(); W.save_to_wav("user://mix.wav"); get_tree().quit()
+func sndpage()->void:
+	await w(.5); m.started=true; m.hud.toggle_phone(); m.hud.page("music"); await w(.6); await shot("snd1"); m.set_loud(1); m.set_chatty(2); m.hud.page("music"); await w(.2); await shot("snd2")
+	chk("sounds soft",AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Sounds"))<-5.); chk("voices off",AudioServer.is_bus_mute(AudioServer.get_bus_index("Voices"))); m.set_loud(2); chk("sounds off",AudioServer.is_bus_mute(AudioServer.get_bus_index("Sounds"))); chk("song on its own",m.music.bus=="Master"); done()

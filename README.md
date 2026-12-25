@@ -50,4 +50,4 @@ godot --headless -- test=rules
 For the Android app, use your own signing key. The key for the released app is private and is not in this repository.
 
 ## Credits
-Voices were made with the open Kokoro voice model. The font is Baloo 2. Sheru Bhai is based on a popular internet character, and this is a fan-made game.
+Game sounds are real recordings, free to use (CC0), from Kenney and OpenGameArt: see `audio/CREDITS.md`. Voices were made with the open Kokoro voice model. The font is Baloo 2. Sheru Bhai is based on a popular internet character, and this is a fan-made game.
