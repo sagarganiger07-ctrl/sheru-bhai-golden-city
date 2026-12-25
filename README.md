@@ -15,12 +15,14 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 
 ## What you can do
 - Walk, run and jump, drive cars and bikes, and fly every one of them, plus helicopters and jets
+- Driving buttons as in other racing games: arrows, gas and brake pedals, nitro, horn, and a speed dial; the fastest car reaches about 400 km/h, and 560 with nitro
+- Trees, palms and lamp posts are solid
 - His son rides along in every car, bike, helicopter and plane
 - A fall from the sky looks like one: he lies on the wind, then rolls or lands on one knee
 - Bullets fly straight and can be seen; cars smoke, burn, explode and stay as burnt wrecks
 - Walk inside homes, shops and towers, with lifts, chairs and stairs
 - Control time, weather, traffic and police from Sheru's phone
-- Hear the animals greet you in Hindi, with footsteps, birds, river and wind
+- Hear the animals greet you in Hindi, clearly: everything else gets quieter while someone speaks
 - Race through rings in the sky, or bid at the Golden Auction
 - Police come only after a crime, and nothing can hurt Sheru Bhai
 
@@ -28,7 +30,8 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 | | Laptop | Phone |
 |---|---|---|
 | Move, look | WASD, mouse | left thumb, right side |
-| Jump, run | Space, Shift | picture buttons |
+| Jump, run | Space, Shift | picture buttons; the circle alone only walks |
+| Drive | WASD, C for nitro, H for the horn | arrows, pedals, nitro and horn |
 | Enter, fly | E, F | picture buttons |
 | Phone, guns, song | P, Q, M | picture buttons |
 
@@ -37,7 +40,7 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 |---|---|
 | `scripts`, `shaders` | the game code and how surfaces look |
 | `models`, `audio` | characters, vehicles, buildings and sounds |
-| `blender` | Python scripts that build the models and the logo |
+| `blender` | Python scripts that build the models; `logo_icons.py` makes the app icons |
 | `out`, `tools` | the web page and the script that puts the site together |
 | `tests` | the game playing itself to check its own rules |
 

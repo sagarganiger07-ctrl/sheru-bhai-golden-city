@@ -35,11 +35,13 @@ def even(x, s=.4): # takes out slow swells
     n = int(s * R); e = np.sqrt(fftconvolve(np.pad(x ** 2, n, "reflect"), np.ones(n) / n, "same")[n:-n].clip(1e-9)); return x / e
 
 rp, im, og, sc = "rpg-audio/", "impact-sounds/", "opengameart/", "sci-fi-sounds/"
-# footsteps: leather shoes on stone, grass, wooden floor, shallow water
-for i, n in enumerate("00 01 02 05 08".split()): save(f"step_stone{i}", fade(low(load(rp + "footstep" + n, 0, .24), 4200)), -21)
-for i in range(5): save(f"step_grass{i}", fade(low(mix((load(im + f"footstep_grass_00{i}", 0, .26), 0, 1), (load(og + f"leaves-{i+1}", .1, .3), .01, .12)), 3800), .003, .12), -23)
-for i, n in enumerate("04 06 09 07 03".split()): save(f"step_wood{i}", fade(low(mix((load(im + f"footstep_wood_00{i}", 0, .2), 0, 1), (load(rp + "footstep" + n, 0, .22), 0, .7)), 3000)), -21)
-for i, (n, a, b) in enumerate([("splash-1", .02, .3), ("splash-4", 0, .3), ("splash-2", 0, .32), ("swim-1", .19, .45), ("swim-1", .48, .85)]): save(f"step_water{i}", fade(low(load(og + n, a, b), 3500), .008, .14), -22)
+# footsteps: soft shoes. No sharp click at the start, no hiss, only the quiet, round part of a step
+def soft(x, f, i=.007, o=.07): x = high(low(x, f), 70, 1); x = np.tanh(x / abs(x).max() * 2.2); return fade(low(x, f), i, o)
+for i in range(5):
+    save(f"step_stone{i}", soft(mix((load(im + f"footstep_concrete_00{i}"), 0, 1), (load(im + f"footstep_carpet_00{i}"), .012, .7)), 1300), -29)
+    save(f"step_wood{i}", soft(mix((load(im + f"footstep_carpet_00{i}"), 0, 1), (load(im + f"footstep_wood_00{i}", 0, .16), .004, .5)), 1000), -29)
+    save(f"step_grass{i}", soft(load(im + f"footstep_snow_00{i}", 0, .3), 1500, .012, .12), -31)
+for i, (n, a, b) in enumerate([("splash-1", .02, .3), ("splash-4", 0, .3), ("splash-2", 0, .32), ("swim-1", .19, .45), ("swim-1", .48, .85)]): save(f"step_water{i}", soft(load(og + n, a, b), 1800, .015, .16), -29)
 cloth = lambda n, a=0, b=None: low(load(rp + n, a, b), 5000)
 save("jump", fade(mix((low(load(rp + "footstep07", 0, .2), 3000), 0, .8), (cloth("cloth3", 0, .35), .03, .7)), .002, .12), -22)
 save("land", fade(mix((load(im + "impactSoft_medium_001"), 0, .9), (low(load(rp + "footstep01"), 3500), .0, .8), (low(load(rp + "footstep08"), 3500), .045, .5), (cloth("cloth2"), .03, .35))), -19)
@@ -82,6 +84,3 @@ save("siren", loop(low(wails, 2600), .03), -20, r=22050)
 save("rain", loop(low(even(load(og + "rain-2", .3, 10.6), 2.), 5500), 1.5), -24, r=22050)
 save("river", loop(low(even(load(og + "water_flow-2"), 1.5), 3500), 1.5), -24, r=22050)
 save("wind", loop(low(even(load(og + "wind-4", .8, 14), 3.), 1500), 2.), -24, r=22050)
-save("birds", loop(low(load(og + "forest-1", .1, 14.8), 6500), 1.5), -24, r=22050)
-save("night", loop(low(load(og + "crickets-2", .2, 14.5), 4500), 1.5), -26, r=22050)
-save("city", loop(low(even(load(og + "crowd-1", .3, 14.5), 2.), 1100), 2.), -26, r=22050)

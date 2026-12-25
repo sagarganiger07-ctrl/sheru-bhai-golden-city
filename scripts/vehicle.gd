@@ -1,8 +1,8 @@
 class_name Vehicle extends CharacterBody3D
 ## Cars, bikes, helicopters and planes. Every one of them can fly.
 const D:={ # label, kind, half-size, top speed, fly speed, sound
-"royal":["Sheru Royale","car",Vector3(1.02,.85,2.8),48,75],"super":["Tufaan GT","car",Vector3(1.04,.6,2.3),82,120],"hyper":["Bijli Hyper","car",Vector3(1.05,.62,2.3),95,140],"coupe":["Cheetah 900","car",Vector3(.96,.66,2.25),74,110],"boxy":["Pahad Boss","car",Vector3(.99,1.,2.35),46,72],"legend":["Legend 4x4","car",Vector3(.97,.95,2.42),50,76],"sedan":["Shaan Sport","car",Vector3(.96,.72,2.42),64,95],"classic":["Maharaja 1938","car",Vector3(.95,.85,2.55),40,70],"police":["Jungle Police","car",Vector3(.99,1.05,2.35),54,80],
-"cruiser":["Goli Classic","bike",Vector3(.35,.6,1.1),46,70],"sportbike":["Katana K1","bike",Vector3(.35,.6,1.1),78,105],
+"royal":["Sheru Royale","car",Vector3(1.02,.85,2.8),64,85],"super":["Tufaan GT","car",Vector3(1.04,.6,2.3),96,135],"hyper":["Bijli Hyper","car",Vector3(1.05,.62,2.3),112,160],"coupe":["Cheetah 900","car",Vector3(.96,.66,2.25),88,125],"boxy":["Pahad Boss","car",Vector3(.99,1.,2.35),58,82],"legend":["Legend 4x4","car",Vector3(.97,.95,2.42),62,86],"sedan":["Shaan Sport","car",Vector3(.96,.72,2.42),78,108],"classic":["Maharaja 1938","car",Vector3(.95,.85,2.55),50,80],"police":["Jungle Police","car",Vector3(.99,1.05,2.35),66,92],
+"cruiser":["Goli Classic","bike",Vector3(.35,.6,1.1),60,85],"sportbike":["Katana K1","bike",Vector3(.35,.6,1.1),94,130],
 "heli":["Royal Helicopter","heli",Vector3(1.1,1.6,2.6),14,70],"jet":["Sheru Private Jet","plane",Vector3(1.6,1.6,7.),30,150],"fighter":["Lion Fighter","plane",Vector3(1.4,1.4,6.),36,230],"plane":["Sky Plane","plane",Vector3(1.,1.2,3.6),26,85]}
 # where the driver sits: hip point, size, and for bikes how far he leans, plus the hand grips and foot pegs
 const SEAT:={"royal":[Vector3(-.4,.68,0),1.],"super":[Vector3(-.36,.29,0),.85],"hyper":[Vector3(-.36,.33,.05),.88],"coupe":[Vector3(-.36,.38,0),.92],"boxy":[Vector3(-.42,.98,.25),1.],"police":[Vector3(-.42,.98,.25),1.],"legend":[Vector3(-.4,.87,.05),1.],"sedan":[Vector3(-.37,.45,-.05),.96],"classic":[Vector3(-.3,.69,-.5),1.],
@@ -27,9 +27,9 @@ func seat_son(x:Node3D,ch:Chara,k_:float)->void:
 const SON:={"cruiser":Vector3(0,1.1,-.6),"sportbike":Vector3(0,1.16,-.62),"heli":Vector3(.47,1.36,.98),"jet":Vector3(.4,1.6,6.42),"fighter":Vector3(0,1.98,2.3),"plane":Vector3(0,1.66,-.05)}
 func clear_glass()->void:
 	for g in glass: g[0].set_surface_override_material(g[1],m.world.clear_glass())
-var m; var id:=""; var kind:=""; var hs:Vector3; var vis:Node3D; var wheels:=[]; var rot:=[]; var speed:=0.; var flying:=false; var driver:=false; var hp:=6; var wreck:=false; var burn:=-1.; var fire; var smoke; var bits:=[]; var gone:=0.; var ai:=""; var steer:=0.; var vy:=0.; var roll:=0.; var pit:=0.; var col:=Color.WHITE; var spin:=0.; var knock:=Vector3.ZERO; var wr:=.4; var glow:Node3D; var idle:=0.; var tar:Vector3; var look_t:=randi()%5; var near:=[]; var nodeA:Vector2i; var nodeB:Vector2i; var state:=0; var cops:=0; var blink:=0.; var strobe:=[]; var pm:ShaderMaterial
+var m; var id:=""; var kind:=""; var hs:Vector3; var vis:Node3D; var wheels:=[]; var rot:=[]; var speed:=0.; var flying:=false; var driver:=false; var hp:=6; var wreck:=false; var burn:=-1.; var fire; var smoke; var bits:=[]; var gone:=0.; var ai:=""; var steer:=0.; var vy:=0.; var roll:=0.; var pit:=0.; var col:=Color.WHITE; var spin:=0.; var knock:=Vector3.ZERO; var wr:=.4; var glow:Node3D; var jets:Node3D; var nitro:=false; var leaf_t:=0; var full:=1.; var idle:=0.; var tar:Vector3; var look_t:=randi()%5; var near:=[]; var nodeA:Vector2i; var nodeB:Vector2i; var state:=0; var cops:=0; var blink:=0.; var strobe:=[]; var pm:ShaderMaterial
 func setup(mm,n:String,c:=Color("f4f0e6"),gold:=false)->Vehicle:
-	m=mm; id=n; kind=D[n][1]; hs=D[n][2]; col=c; collision_layer=4; collision_mask=1|4; motion_mode=MOTION_MODE_GROUNDED; floor_snap_length=.3; safe_margin=.02
+	m=mm; id=n; kind=D[n][1]; hs=D[n][2]; col=c; collision_layer=4; collision_mask=1|4|64|128; motion_mode=MOTION_MODE_GROUNDED; floor_snap_length=.3; safe_margin=.02
 	vis=Node3D.new(); add_child(vis); var s:Node3D=m.world.scene("v_"+n); vis.add_child(s)
 	pm=m.world.sm("fused",""); pm.set_shader_parameter("paint",Color("f5a21c") if gold else c); pm.set_shader_parameter("gold",1. if gold else 0.); pm.set_shader_parameter("night",m.world.night)
 	for q in s.find_children("*","MeshInstance3D",true,false):
@@ -47,29 +47,41 @@ func setup(mm,n:String,c:=Color("f4f0e6"),gold:=false)->Vehicle:
 	if kind=="car" or kind=="bike":
 		for x in [-1,1]: for z in [-1,1]:
 			var f:=MeshInstance3D.new(); var cm:=CylinderMesh.new(); cm.top_radius=.24 if kind=="car" else .1; cm.bottom_radius=.02; cm.height=.9; cm.radial_segments=10; cm.rings=1; f.mesh=cm; f.material_override=m.flame; f.position=Vector3(x*hs.x*.75,-.1,z*hs.z*.6); f.cast_shadow=0; glow.add_child(f)
+	# two blue flames out of the back while the nitro is on
+	jets=Node3D.new(); vis.add_child(jets); jets.visible=false
+	if kind=="car" or kind=="bike":
+		for x in ([-1.,1.] if kind=="car" else [1.]):
+			var f:=MeshInstance3D.new(); var cm:=CylinderMesh.new(); cm.top_radius=.11 if kind=="car" else .075; cm.bottom_radius=.01; cm.height=1.15; cm.radial_segments=10; cm.rings=1; f.mesh=cm; f.material_override=m.blueflame; f.rotation.x=PI/2; f.position=Vector3(x*(hs.x*.55 if kind=="car" else .19),.4 if kind=="car" else .5,-hs.z-.5); f.cast_shadow=0; jets.add_child(f)
 	return self
 func label()->String: return D[id][0]
 func toggle_fly()->void:
 	flying=not flying; m.sfx("whoosh",0)
 	if flying: vy=7.
 	m.hud.toast("%s is flying"%label() if flying else "Landing mode")
-func drive(dt:float,inp:Vector2,up:bool,down:bool)->void:
-	var top:float=D[id][4] if flying else D[id][3]; var f:=global_basis.z; f.y=0; f=f.normalized()
+# the nitro makes him faster still; it comes in and fades out softly
+func most()->float: return D[id][4] if flying else D[id][3]
+func drive(dt:float,inp:Vector2,up:bool,down:bool,nos:=false)->void:
+	nos=nos and inp.y>=0.; if nos: inp.y=1.
+	if nos and not nitro: m.sfx("whoosh",-3.,1.35)
+	var want_:=absf(speed); nitro=nos; full=move_toward(full,1.4 if nos else 1.,dt*(1.6 if nos else .35)); var top:float=most()*full; var f:=global_basis.z; f.y=0; f=f.normalized()
 	if kind=="heli" or kind=="plane":
 		if not flying and (up or (kind=="plane" and speed>D[id][3]*.8)): flying=true; vy=5.; m.sfx("whoosh",0)
 	if flying:
-		var ac:float=top*.45; speed=move_toward(speed,inp.y*top*(1. if inp.y>0 else .35),dt*(ac if inp.y!=0 else top*.22))
+		var ac:float=top*(.75 if nos else .45); speed=move_toward(speed,inp.y*top*(1. if inp.y>0 else .35),dt*(ac if inp.y!=0 else top*.22))
 		vy=lerpf(vy,(22. if up else 0.)-(20. if down else 0.),1-exp(-dt*3.)); rotate_y(-inp.x*dt*(1.5 if kind!="plane" else 1.15)); roll=lerpf(roll,inp.x*.55,1-exp(-dt*4.)); pit=lerpf(pit,(-vy*.022)+(speed/top*.12 if kind=="heli" else 0.),1-exp(-dt*4.))
 		if global_position.y>420: vy=minf(vy,0)
 		velocity=f*speed+Vector3(0,vy,0); move_and_slide()
+		if is_on_wall():
+			var hv:=Vector2(get_real_velocity().x,get_real_velocity().z).length(); if want_-hv>9.: m.sfx("crash",clampf((want_-hv)*.4-10.,-8.,1.)); m.shake=minf(.5,want_*.012)
+			speed=signf(speed)*minf(absf(speed),hv+1.)
 		if down and is_on_floor(): flying=false; m.hud.toast("Landed")
 	else:
 		var br:=down; var boost:=1.
-		if inp.y>0: speed=move_toward(speed,top*boost*inp.y,dt*(top*.36*(1.25-clampf(speed/top,0,1))+6.) if speed>=0 else dt*45.)
+		if inp.y>0: speed=move_toward(speed,top*boost*inp.y,dt*(top*(.5 if nos else .27)*(1.25-clampf(speed/top,0,1))+6.) if speed>=0 else dt*45.)
 		elif inp.y<0: speed=move_toward(speed,-14.,dt*(48. if speed>0 else 14.))
 		else: speed=move_toward(speed,0,dt*9.)
 		if br: speed=move_toward(speed,0,dt*60.)
-		steer=lerpf(steer,-inp.x,1-exp(-dt*7.)); var g:=clampf(absf(speed)/9.,0,1)*lerpf(1.,.42,clampf(absf(speed)/60.,0,1)); rotate_y(steer*g*2.1*dt*signf(speed) if speed!=0 else 0.)
+		steer=lerpf(steer,-inp.x,1-exp(-dt*lerpf(7.,4.,clampf(absf(speed)/80.,0,1)))); var g:=clampf(absf(speed)/9.,0,1)*lerpf(1.,.42,clampf(absf(speed)/60.,0,1))*lerpf(1.,.7,clampf((absf(speed)-60.)/80.,0,1)); rotate_y(steer*g*2.1*dt*signf(speed) if speed!=0 else 0.)
 		vy=-.4 if is_on_floor() else vy-26.*dt; roll=lerpf(roll,(-steer*.55 if kind=="bike" else steer*.05)*g,1-exp(-dt*7.)); pit=lerpf(pit,0,1-exp(-dt*6.))
 		velocity=f*speed+Vector3(0,vy,0); var want:=absf(speed); move_and_slide(); 
 		if is_on_wall():
@@ -78,6 +90,8 @@ func drive(dt:float,inp:Vector2,up:bool,down:bool)->void:
 			speed=signf(speed)*minf(absf(speed),hv+1.)
 	for i in get_slide_collision_count():
 		var o=get_slide_collision(i).get_collider()
+		if (o==m.world.trunks or o==m.world.crowns) and want_>14. and Time.get_ticks_msec()>leaf_t: # leaves come down from a tree that was hit
+			leaf_t=Time.get_ticks_msec()+400; m.burst(get_slide_collision(i).get_position()+Vector3(0,2.2,0),Color(.24,.42,.12),16,5.,.09,1.1)
 		if o is Vehicle and absf(speed)>9.: o.bump(f*speed*.7)
 func bump(v:Vector3)->void:
 	if driver or wreck: return
@@ -134,6 +148,8 @@ func look(dt:float)->void:
 	var on:=1. if driver or flying else 0.; idle=lerpf(idle,on,1-exp(-dt*1.2))
 	for r in rot: r.rotate_object_local(Vector3.UP if r.name.begins_with("rotor") else (Vector3.RIGHT if r.name.begins_with("tail") else Vector3.BACK),idle*dt*24.)
 	glow.visible=flying
+	jets.visible=nitro and driver
+	if jets.visible: jets.scale=Vector3(1,1,1.+sin(Time.get_ticks_msec()*.06)*.16)
 	if flying: glow.scale=Vector3.ONE*(1.+sin(Time.get_ticks_msec()*.05)*.12)
 func _physics_process(dt:float)->void:
 	if wreck: wrecked(dt); return

@@ -132,6 +132,19 @@ func tower_at(t:int,p:Vector3,ry:float,s:Vector3)->void:
 	var ro:Vector3=[Vector3(7.6,h+.2,0),Vector3(0,-1,0),Vector3(3,h-.35,3),Vector3(5,h+.1,0),Vector3(6,h+.1,0)][t]; var D:={"g":p+B*Vector3(-4.,.1,-F[1]/2.+2.4),"f":null,"r":up+B*ro if ro.y>0. else null,"ry":ry}
 	if fy>0.: D.f=up+Vector3(0,fy+.1,0)+B*Vector3(-4.2,0,-3.6); room("flat",up+Vector3(0,fy,0),ry,Vector3(6,1.6,6),Vector3(0,1.6,0),i)
 	towers.append(D)
+# trunks and lamp posts are solid for Sheru and for everything he drives (layer 64), the leaves only for things that fly into them (layer 128)
+var trunks:StaticBody3D; var crowns:StaticBody3D
+func posts(xf:Array,r:float,h:float,cy:float,cr:float)->void:
+	if not trunks: trunks=StaticBody3D.new(); trunks.collision_layer=64; trunks.collision_mask=0; add_child(trunks); crowns=StaticBody3D.new(); crowns.collision_layer=128; crowns.collision_mask=0; add_child(crowns)
+	var sh:={}
+	for x in xf:
+		var s:float=snappedf(x.basis.y.length(),.1)
+		if not sh.has(s):
+			var a:=CylinderShape3D.new(); a.radius=r*s; a.height=h*s; var b:SphereShape3D=null
+			if cr>0.: b=SphereShape3D.new(); b.radius=cr*s
+			sh[s]=[a,b]
+		var c:=CollisionShape3D.new(); c.shape=sh[s][0]; c.position=x.origin+Vector3(0,h*s*.5,0); trunks.add_child(c)
+		if cr>0.: c=CollisionShape3D.new(); c.shape=sh[s][1]; c.position=x.origin+Vector3(0,cy*s,0); crowns.add_child(c)
 func scatter(n:String,xf:Array,colors:=[],shadow:=true,vis:=0.)->void:
 	# split in regions so the phone only draws what it can see
 	var me:=mesh_of("w_"+n); var reg:={}
@@ -253,6 +266,7 @@ func build(mm)->void:
 		if IN.grow(RW+8).has_point(Vector2(p.x,p.z)) or absf(p.x)<14 or absf(p.z-210)<14: continue
 		trees.append(xf(p,a,R.randf_range(1.4,2.8)))
 	for q in 36: var a:=TAU*q/36.; var p:=Vector2(cos(a),sin(a)); var k:=1./maxf(absf(p.x)/(IN.size.x/2-9),absf(p.y)/(IN.size.y/2-9)); var c:=IN.get_center()+p*k; if absf(c.x)>16 and absf(c.y-210)>16 and c.x<430: palms.append(xf(Vector3(c.x,0,c.y),a,1.25))
+	posts(trees,.24,3.,3.75,1.6); posts(palms,.24,7.6,7.6,1.1); posts(lamps,.13,6.,0.,0.)
 	scatter("palm",palms,[],true); scatter("tree",trees,[],true); scatter("bush",bushes,[],false); scatter("lamp",lamps,[],false,420.)
 	scatter("house",hs,[],true); room("wingl",Vector3(0,0,-122),0.,Vector3(10,4.7,12),Vector3(-21.4,5.2,-2)); room("wingr",Vector3(0,0,-122),0.,Vector3(10,4.7,12),Vector3(21.4,5.2,-2))
 	for t in 5: scatter("b%d"%t,bs[t],[],true)

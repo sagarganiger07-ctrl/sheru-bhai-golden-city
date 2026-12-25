@@ -285,15 +285,15 @@ func jumps()->void: # presses the real on-screen button, the way a thumb does
 		if not f: fr+=1
 		was=f
 	ev(c,false); chk("holding jumps once (%d), height %.2f m, %.2f s in the air"%[n,hi,fr/60.],n==1 and hi>1.4 and hi<2.2)
-	await w(.5); m.set_meta("inp",Vector2(0,1)); m.yaw=0.; m.teleport(Vector3(0,.3,250)); await w(.8); var a:Vector3=m.pl.global_position; ev(c,true); ev(c,false); var mx:=0.; var low:=false; for q in 45: await F.call(); mx=maxf(mx,m.pl.global_position.y-a.y); 
+	await w(.5); m.hud.running=true; m.set_meta("inp",Vector2(0,1)); m.yaw=0.; m.teleport(Vector3(0,.3,250)); await w(.8); var a:Vector3=m.pl.global_position; ev(c,true); ev(c,false); var mx:=0.; var low:=false; for q in 45: await F.call(); mx=maxf(mx,m.pl.global_position.y-a.y); 
 	chk("running jump goes forward %.1f m"%a.distance_to(m.pl.global_position),mx>1.3 and a.distance_to(m.pl.global_position)>4.)
 	await w(.3); var air:=0; for q in 90: await F.call(); if m.ch.pose=="air": air+=1
-	chk("no jump pose while just running (%d)"%air,air==0); m.set_meta("inp",Vector2.ZERO)
+	chk("no jump pose while just running (%d)"%air,air==0); m.set_meta("inp",Vector2.ZERO); m.hud.running=false
 	var h:=kind("house"); m.teleport(h.x*Vector3(-5,.2,2)); await w(1.); var y0:float=m.pl.global_position.y; ev(c,true); ev(c,false); var t0:=0; mx=0.; for q in 60: await F.call(); mx=maxf(mx,m.pl.global_position.y-y0); 
 	chk("jump inside a home stays under the ceiling (%.2f)"%mx,mx<1.9 and m.pl.is_on_floor() and absf(m.pl.global_position.y-y0)<.05)
 	m.teleport(Vector3(9,.3,62)); await w(.6); m.touch=true; m.select_gun(1); await w(.2); ev(c,true); ev(c,false); await w(.2); chk("jumps with a gun",m.pl.global_position.y-g>.8); await w(.8); var fc:Vector2=m.hud.tb.fire.get_global_rect().get_center(); m.gun_t=0.; ev(fc,true); ev(fc,false); await F.call(); await F.call(); chk("quick tap on fire shoots",m.gun_t>0.); m.clear_wanted(); m.select_gun(-1)
 	var ac:Vector2=m.hud.tb.gun.get_global_rect().get_center(); ev(ac,true); ev(ac,false); await w(.2); chk("quick tap on the gun picture opens the guns",m.hud.phone_open); m.hud.toggle_phone()
-	m.summon("hyper"); await w(.4); ac=m.hud.tb.use.get_global_rect().get_center(); ev(ac,true); ev(ac,false); await w(.3); chk("quick tap on the car gets in",m.veh!=null); ac=m.hud.tb.fly.get_global_rect().get_center(); ev(ac,true); ev(ac,false); await w(.2); chk("quick tap on the plane flies",m.veh.flying); ev(c,true); await w(.5); ev(c,false); chk("arrow up climbs",m.veh.global_position.y>3.); m.leave(); await w(2.)
+	m.summon("hyper"); await w(.4); ac=m.hud.tb.use.get_global_rect().get_center(); ev(ac,true); ev(ac,false); await w(.3); chk("quick tap on the car gets in",m.veh!=null); ac=m.hud.tb.fly.get_global_rect().get_center(); ev(ac,true); ev(ac,false); await w(.2); chk("quick tap on the plane flies",m.veh.flying); await get_tree().process_frame; var uc:Vector2=m.hud.tb.vup.get_global_rect().get_center(); ev(uc,true); await w(.5); ev(uc,false); chk("arrow up climbs",m.veh.global_position.y>3.); m.leave(); await w(2.)
 	m.teleport(Vector3(-60,.3,490)); await w(1.); y0=m.pl.global_position.y; ev(c,true); ev(c,false); await w(.2); chk("jumps on the river",m.pl.global_position.y-y0>.8); done()
 func icons()->void:
 	m.world.auto_time=false; m.touch=true; m.hud.set_touch(true); m.teleport(Vector3(9,.3,62)); view(PI+2.,-.08,4.); await w(.6); m.select_gun(1); await w(.8); await shot("b1"); m.select_gun(-1); m.summon("hyper"); await w(.3); m.enter(m.vehicles[-1]); await w(.6); await shot("b2"); m.veh.toggle_fly(); await w(.5); await shot("b3"); m.leave()
@@ -338,7 +338,7 @@ func sounds()->void:
 	for i in 120: await get_tree().physics_frame
 	m.set_meta("inp",Vector2.ZERO); chk("footsteps",m.heard.size()>1); await tap("up")
 	for i in 90: await get_tree().physics_frame
-	chk("jump sound",m.heard.has("jump")); chk("landing sound",m.heard.has("land")); chk("birds",m.amb.birds.playing); m.world.hour=23.; m.world.hour_to=23.; await w(3.); chk("crickets at night",m.amb.night.playing); m.world.hour=16.; m.world.hour_to=16.
+	chk("jump sound",m.heard.has("jump")); chk("landing sound",m.heard.has("land")); chk("no birds, insects or crowd",m.amb.keys()==["river","wind"])
 	for q in [[Vector3(9,.1,62),"stone"],[Vector3(40,.1,-60),"grass"],[Vector3(0,.1,-60),"stone"],[Vector3(-335,-.5,120),"water"]]: chk("ground "+q[1],m.world.surface(q[0])==q[1])
 	m.teleport(Vector3(9,.3,62)); await w(.6); var x=m.person("tiger",m.pl.global_position+Vector3(3,0,3),0.); m.hush=0.; m.heard={}
 	for i in 200: await get_tree().physics_frame
@@ -552,3 +552,73 @@ func warm()->void: # a complete start as on a phone: loading, speed measurement,
 		m.set_meta("inp",Vector2(0,1)); m.yaw+=.9; var a:=Time.get_ticks_msec(); while Time.get_ticks_msec()-a<3200: await get_tree().process_frame
 		var now:=await snap64(); var d:=diff(last,now); last=now; q+=" %d/%d/%.2f"%[m.tier,m.easy,m.sharp]; chk("the picture follows him (%.1f)"%d,d>3.); await shot("w%d"%(i+1))
 	print("STEPS",q); done()
+
+func drag(p:Vector2,i:int)->void: var e:=InputEventScreenDrag.new(); e.index=i; e.position=p; e.relative=Vector2(3,0); m.hud._input(e)
+func at(k:String)->Vector2: return m.hud.tb[k].get_global_rect().get_center()
+func vis_()->Array: return m.hud.tb.keys().filter(func(k): return m.hud.tb[k].visible)
+func thumbs()->void: # walking with the circle, running only with its button, and the driving buttons, all with real fingers
+	m.world.auto_time=false; m.people(false); m.traffic_on=false; m.touch=true; m.hud.set_touch(true); m.teleport(Vector3(0,.3,250)); m.yaw=0.; await w(1.); var F:=func(): await get_tree().physics_frame
+	var S0:=Vector2(150,580); var sp:=func()->float: return Vector2(m.pl.velocity.x,m.pl.velocity.z).length()
+	ev(S0,true,1); drag(S0+Vector2(0,-200),1); await w(.7); var a:float=sp.call(); chk("circle pushed fully: walks (%.1f)"%a,a>3.9 and a<4.5)
+	drag(S0+Vector2(0,-25),1); await w(.5); a=sp.call(); chk("circle pushed a little: slow walk (%.1f)"%a,a>1.8 and a<3.6); drag(S0+Vector2(0,-200),1)
+	ev(at("dn"),true,2); await w(.1); ev(at("dn"),false,2); await w(.8); a=sp.call(); chk("one tap on the run button: runs (%.1f)"%a,a>9. and m.hud.tb.dn.on)
+	ev(at("dn"),true,2); await w(.1); ev(at("dn"),false,2); await w(.8); a=sp.call(); chk("tap again: walks (%.1f)"%a,a<4.5 and not m.hud.tb.dn.on)
+	ev(at("dn"),true,2); await w(1.); a=sp.call(); ev(at("dn"),false,2); await w(.6); chk("held: runs while held (%.1f, then %.1f)"%[a,sp.call()],a>9. and sp.call()<4.5)
+	ev(S0,false,1); await w(.5); chk("circle let go: stands (%.2f)"%sp.call(),sp.call()<.1)
+	m.teleport(Vector3(450,.3,300)); m.pl.rotation.y=PI; m.summon("hyper"); await w(.4); ev(at("use"),true,1); ev(at("use"),false,1); await w(.3); chk("gets in",m.veh!=null); await get_tree().process_frame
+	var v=m.veh; v.global_position=Vector3(450,.1,380); v.rotation.y=PI; v.speed=0.; print("SEEN ",vis_()); chk("driving buttons shown, walking ones hidden",["gas","brk","lft","rgt","nitro","horn","fly","use"].all(func(k): return m.hud.tb[k].visible) and not m.hud.tb.up.visible and not m.hud.tb.dn.visible and not m.hud.tb.talk.visible and m.hud.dial.visible)
+	var ks:=vis_(); var over:=""; m.select_gun(0); await get_tree().process_frame; ks=vis_(); for i in ks.size(): for j in range(i+1,ks.size()): if m.hud.tb[ks[i]].get_global_rect().grow(-5).intersects(m.hud.tb[ks[j]].get_global_rect().grow(-5)) and at(ks[i]).distance_to(at(ks[j]))<(m.hud.tb[ks[i]].size.x+m.hud.tb[ks[j]].size.x)*.5-4.: over+=ks[i]+"/"+ks[j]+" "
+	chk("no two buttons overlap "+over,over==""); m.select_gun(-1)
+	ev(S0+Vector2(0,-190),true,3); chk("no walking circle in the car",m.hud.sid<0); ev(S0+Vector2(0,-190),false,3)
+	ev(at("gas"),true,1); var top:=0.; var t100:=-1.; for q in 50: await F.call(); top=maxf(top,v.speed); if t100<0. and v.speed>27.8: t100=q/60.
+	chk("gas: %.0f km/h after 0.8 s, 100 km/h after %.2f s"%[top*3.6,t100],top>27.8)
+	v.global_position=Vector3(450,.1,380); await w(.1); var r0:float=v.rotation.y; ev(at("lft"),true,2); await w(.35); chk("left arrow turns left with the gas held (%.2f)"%(v.rotation.y-r0),v.rotation.y-r0>.05 and v.speed>25.)
+	drag(at("rgt"),2); await w(.25); r0=v.rotation.y; await w(.3); chk("thumb slides to the right arrow (%.2f)"%(v.rotation.y-r0),v.rotation.y-r0<-.05); ev(at("rgt"),false,2); await w(.3)
+	v.global_position=Vector3(450,.1,380); v.rotation=Vector3(0,PI,0); drag(at("brk"),1); await F.call(); var s0:float=v.speed; await w(.3); chk("slide to the brake slows (%.0f to %.0f)"%[s0,v.speed],v.speed<s0-10.); await w(3.); chk("brake held goes back (%.1f)"%v.speed,v.speed<-3.); ev(at("brk"),false,1); await w(1.5); chk("all let go: stops (%.1f)"%v.speed,absf(v.speed)<.5)
+	# top speed on an endless straight: the car is put back on the road again and again
+	var keep:=func(n:int): for q in n: await F.call(); v.rotation.y=PI; v.global_position=Vector3(450,v.global_position.y,v.global_position.z if v.global_position.z>0. else 380.)
+	ev(at("gas"),true,1); await keep.call(420)
+	var full:float=v.speed; ev(at("nitro"),true,2); await keep.call(200)
+	chk("top %.0f km/h, with nitro %.0f km/h, flames %s"%[full*3.6,v.speed*3.6,v.jets.visible],full>105. and v.speed>full*1.3 and v.jets.visible)
+	ev(at("nitro"),false,2); await w(.2); chk("nitro off: no flames",not v.jets.visible); ev(at("gas"),false,1)
+	ev(at("fly"),true,1); ev(at("fly"),false,1); await w(.2); chk("flying shows up and down",v.flying and m.hud.tb.vup.visible and m.hud.tb.vdn.visible)
+	ev(at("vup"),true,2); ev(at("gas"),true,1); await w(1.); var y1:float=v.global_position.y; chk("climbs (%.0f m)"%y1,y1>10.); drag(at("vdn"),2); await w(.8); chk("slides to down (%.0f m)"%v.global_position.y,v.global_position.y<y1)
+	# out while fingers are still on the buttons: nothing may stay pressed
+	ev(at("use"),true,4); await w(.2); ev(at("use"),false,4); await w(.2); chk("out with fingers down: no key stuck",m.veh==null and not Input.is_action_pressed("fw") and not Input.is_action_pressed("dn") and not Input.is_action_pressed("up") and m.hud.tb.up.visible and not m.hud.tb.gas.visible and not m.hud.dial.visible); ev(Vector2(1,1),false,1); ev(Vector2(1,1),false,2)
+	await w(5.); ev(S0,true,1); drag(S0+Vector2(0,-200),1); await w(.8); chk("walks again afterwards (%.1f)"%sp.call(),sp.call()>3.5 and sp.call()<4.6); ev(S0,false,1); done()
+func pics14()->void:
+	m.world.auto_time=false; m.touch=true; m.hud.set_touch(true); m.teleport(Vector3(9,.3,62)); view(PI+2.,-.08,4.); await w(.4); ev(at("dn"),true,2); ev(at("dn"),false,2); ev(Vector2(150,580),true,1); drag(Vector2(150,480),1); await w(.5); await shot("n_walk"); ev(Vector2(150,480),false,1)
+	m.teleport(Vector3(450,.3,300)); m.pl.rotation.y=PI; m.summon("hyper"); await w(.3); m.enter(m.vehicles[-1]); var v=m.veh; v.global_position=Vector3(450,.1,380); v.rotation.y=PI; await w(.3); await shot("n_car0"); ev(at("gas"),true,1); await w(1.4); ev(at("nitro"),true,2); ev(at("lft"),true,3); await w(.35); ev(at("lft"),false,3); await w(.3); await shot("n_nitro")
+	view(m.yaw+.9,-.12); m.hud.look_idle=-9.; await w(.1); await shot("n_nitro2"); ev(at("nitro"),false,2); m.select_gun(0); v.toggle_fly(); ev(at("vup"),true,2); await w(1.); m.hud.look_idle=9.; await w(.6); await shot("n_fly"); m.select_gun(-1); m.hud.vehicle(null); m.leave()
+	m.touch=false; m.hud.set_touch(false); m.teleport(Vector3(450,.3,300)); m.summon("sportbike"); await w(.3); m.enter(m.vehicles[-1]); v=m.veh; v.global_position=Vector3(450,.1,380); v.rotation.y=PI; m.set_meta("inp",Vector2(0,1)); Input.action_press("nitro"); await w(1.6); await shot("n_bike"); Input.action_release("nitro"); done()
+
+func trees()->void: # everything he drives is stopped by trunks, palms and lamp posts; so is he on foot; bullets land on them too
+	m.world.auto_time=false; m.people(false); m.traffic_on=false; await w(.4); for v in m.vehicles.duplicate(): if v.ai!="": m.vehicles.erase(v); v.queue_free()
+	var W=m.world; var L:={"tree":[],"palm":[],"lamp":[]}; var F:=func(): await get_tree().physics_frame
+	for c in W.trunks.get_children(): L["lamp" if c.shape.radius<.2 else ("tree" if c.shape.height/c.shape.radius<16. else "palm")].append(c)
+	print("SEEN ",L.tree.size()," trees ",L.palm.size()," palms ",L.lamp.size()," lamps"); var sp:=get_tree().root.get_world_3d().direct_space_state; var inside:=0
+	for v in m.vehicles:
+		var q:=PhysicsShapeQueryParameters3D.new(); var b:=BoxShape3D.new(); b.size=v.hs*2.; q.shape=b; q.transform=Transform3D(v.global_basis,v.global_position+Vector3(0,v.hs.y+.05,0)); q.collision_mask=64; if sp.intersect_shape(q,1): inside+=1; print("INSIDE ",v.id,v.global_position)
+	chk("no parked vehicle stands in a tree",inside==0)
+	for id in ["hyper","royal","boxy","sportbike"]:
+		var n:=0; var stop:=0
+		for k in L: for c in L[k]:
+			var p:Vector3=c.global_position; p.y=.12
+			for a in 8: # a free run-up of 16 metres towards the middle of the trunk
+				var d:=Vector3(sin(a*PI/4),0,cos(a*PI/4)); var q:=PhysicsShapeQueryParameters3D.new(); var b:=BoxShape3D.new(); b.size=Vector3(2.6,1.6,20.); q.shape=b; q.transform=Transform3D(Basis(Vector3.UP,a*PI/4),p-d*13.+Vector3(0,1.1,0)); q.collision_mask=1|4|64
+				if not sp.intersect_shape(q,1).is_empty() or not W.IN.has_point(Vector2(p.x,p.z)): continue
+				if n%9!=0: n+=1; break
+				n+=1; m.summon(id); var v=m.vehicles[-1]; m.enter(v); v.global_position=p-d*(v.hs.z+9.); v.rotation=Vector3(0,a*PI/4,0); v.speed=70.; m.set_meta("inp",Vector2(0,1)); Input.action_press("nitro"); var past:=false
+				for z in 30: await F.call(); if (v.global_position-p).dot(d)>0. and Vector2((v.global_position-p).x,(v.global_position-p).z).length()<v.hs.x+c.shape.radius-.12: past=true
+				Input.action_release("nitro"); m.set_meta("inp",Vector2.ZERO); stop+=0 if past else 1; if past: print("THROUGH ",id," ",k," ",p)
+				chk("%s against a %s: %s"%[id,k,"stopped" if not past else "WENT THROUGH"],not past); m.leave(); m.vehicles.erase(v); v.queue_free(); await F.call(); break
+	var c=L.palm[3]; var p:Vector3=c.global_position; p.y=.1; m.teleport(p-Vector3(0,0,3.)); m.yaw=PI; m.set_meta("inp",Vector2(0,1)); var near:=9.; for z in 90: await F.call(); near=minf(near,Vector2(m.pl.global_position.x-p.x,m.pl.global_position.z-p.z).length())
+	m.set_meta("inp",Vector2.ZERO); chk("on foot he goes round a palm (%.2f m)"%near,near>.5)
+	var t=L.tree[5]; m.summon("super"); var v=m.vehicles[-1]; m.enter(v); v.flying=true; var top:Vector3=t.global_position; top.y=t.shape.height*1.25; v.global_position=top-Vector3(0,.6,14.); v.rotation=Vector3.ZERO; v.speed=60.; m.set_meta("inp",Vector2(0,1)); var deep:=99.; for z in 40: await F.call(); deep=minf(deep,v.global_position.distance_to(top-Vector3(0,.6,0)))
+	m.set_meta("inp",Vector2.ZERO); chk("a flying car does not go through the leaves (%.1f m from the middle)"%deep,deep>2.); done()
+func speech()->void: # someone speaks to him: loud, clear, everything else steps back
+	m.world.auto_time=false; m.traffic_on=false; m.teleport(Vector3(9,.3,62)); m.summon("hyper"); await w(1.5); var B:=AudioServer.get_bus_index("Sounds"); var a:=AudioServer.get_bus_volume_db(B); m.hush=0.
+	var x=m.person("tiger",Vector3(12,.05,66),0.); await w(.1); m.hush=0.; m.greet(x); await w(.5); var b:=AudioServer.get_bus_volume_db(B); chk("other sounds step back (%.0f to %.0f dB)"%[a,b],b<a-9.); chk("his voice is at full level",m.mouths.any(func(q): return q.playing and q.volume_db>=0. and q.unit_size>=16.))
+	await w(4.); m.hush=0.; m.people(false); await w(1.5); chk("and come back afterwards (%.0f dB)"%AudioServer.get_bus_volume_db(B),AudioServer.get_bus_volume_db(B)>a-.5)
+	var n:=0; for q in m.feet: if q.playing: n+=1
+	chk("nobody else's footsteps",n==0); done()

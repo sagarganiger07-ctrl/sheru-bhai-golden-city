@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Everything on screen: money, map, phone, touch controls.
-var m; var root:Control; var ov:Control; var stick:=Vector2.ZERO; var firing:=false; var phone_open:=false; var look_idle:=9.; var fixed_quality:=false; var ph:Control; var pages:={}; var body:VBoxContainer; var ttl:Label; var tst:Label; var tst_t:=0.; var ln:Label; var ln_t:=0.; var bub:=[]; var bold:Font; var norm:Font; var tb:={}; var sid:=-1; var so:=Vector2.ZERO; var lid:=-1; var unt:=0.; var hint:Label; var start_p:Control; var auc:Control; var A:={}; var btn_ids:={}; var tier_b; var usebtn:Button; var ov_t:=0.; var stk:Control; var tl:Control
+var m; var root:Control; var ov:Control; var stick:=Vector2.ZERO; var firing:=false; var phone_open:=false; var look_idle:=9.; var fixed_quality:=false; var ph:Control; var pages:={}; var body:VBoxContainer; var ttl:Label; var tst:Label; var tst_t:=0.; var ln:Label; var ln_t:=0.; var bub:=[]; var bold:Font; var norm:Font; var tb:={}; var sid:=-1; var so:=Vector2.ZERO; var lid:=-1; var unt:=0.; var hint:Label; var start_p:Control; var auc:Control; var A:={}; var btn_ids:={}; var tier_b; var usebtn:Button; var ov_t:=0.; var stk:Control; var dial:Control; var tl:Control
 const G:=Color("f0b73e"); const INK:=Color("20130a"); const CR:=Color("fff3d9")
 func sb(c:Color,r:=14,bw:=0,bc:=G)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new(); s.bg_color=c; s.set_corner_radius_all(r); s.set_border_width_all(bw); s.border_color=bc; s.content_margin_left=14; s.content_margin_right=14; s.content_margin_top=6; s.content_margin_bottom=6; return s
@@ -14,11 +14,11 @@ func btn(t:String,f:Callable,sz:=20,main:=false)->Button:
 	b.add_theme_color_override("font_pressed_color",INK); b.pressed.connect(func(): m.sfx("click",-6); f.call()); return b
 func build(mm)->void:
 	m=mm; bold=load("res://baloo-2-latin-800-normal.woff2"); norm=load("res://baloo-2-latin-500-normal.woff2"); root=Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(root)
-	ov=Overlay.new(); ov.h=self; ov.set_anchors_preset(Control.PRESET_FULL_RECT); ov.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(ov); ov.visible=false; stk=Stick.new(); stk.h=self; stk.mouse_filter=Control.MOUSE_FILTER_IGNORE; stk.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(stk)
+	ov=Overlay.new(); ov.h=self; ov.set_anchors_preset(Control.PRESET_FULL_RECT); ov.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(ov); ov.visible=false; stk=Stick.new(); stk.h=self; stk.mouse_filter=Control.MOUSE_FILTER_IGNORE; stk.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(stk); dial=Dial.new(); dial.h=self; dial.mouse_filter=Control.MOUSE_FILTER_IGNORE; dial.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); dial.offset_left=-68; dial.offset_right=68; dial.offset_top=-146; dial.offset_bottom=-10; root.add_child(dial); dial.visible=false
 	tst=shad(lab("",26,CR,true)); tst.set_anchors_preset(Control.PRESET_CENTER_TOP); tst.offset_top=96; tst.grow_horizontal=2; tst.horizontal_alignment=1; root.add_child(tst)
-	ln=shad(lab("",30,Color("ffd977"),true)); ln.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); ln.offset_top=-170; ln.grow_horizontal=2; ln.horizontal_alignment=1; root.add_child(ln)
+	ln=shad(lab("",30,Color("ffd977"),true)); ln.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); ln.offset_top=-200; ln.grow_horizontal=2; ln.horizontal_alignment=1; root.add_child(ln)
 	hint=shad(lab("",20)); hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.offset_top=-56; hint.grow_horizontal=2; hint.horizontal_alignment=1; root.add_child(hint)
-	for i in 5: var l:=lab("",19,INK,true); l.add_theme_stylebox_override("normal",sb(Color(1,.96,.87,.95),12)); l.visible=false; root.add_child(l); bub.append({"l":l,"n":null,"t":0.})
+	for i in 5: var l:=lab("",25,INK,true); l.add_theme_stylebox_override("normal",sb(Color(1,.96,.87,.95),12)); l.visible=false; root.add_child(l); bub.append({"l":l,"n":null,"t":0.})
 	touch_ui(); phone_ui(); auction_ui(); start_ui()
 # ---------- start ----------
 func start_ui()->void:
@@ -30,8 +30,17 @@ func start_ui()->void:
 # ---------- touch ----------
 func touch_ui()->void:
 	tl=Control.new(); tl.set_anchors_preset(Control.PRESET_FULL_RECT); tl.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(tl); tl.visible=false
-	for q in [["fire","fire",-150,-150,118],["up","jump",-290,-118,92],["dn","run",-268,-232,84],["use","car",-142,-282,92],["fly","fly",-262,-338,84],["gun","gun",-120,-396,78],["talk","talk",-212,-440,70]]:
-		var r:=Rbtn.new(); r.h=self; r.id=q[0]; r.icon=q[1]; r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); r.offset_left=q[2]; r.offset_top=q[3]; r.offset_right=q[2]+q[4]; r.offset_bottom=q[3]+q[4]; r.mouse_filter=Control.MOUSE_FILTER_IGNORE; tl.add_child(r); tb[q[0]]=r
+	for q in [["fire","fire",-150,-150,118],["up","jump",-290,-118,92],["dn","run",-268,-232,84],["use","car",-142,-282,92],["fly","fly",-262,-338,84],["gun","gun",-120,-396,78],["talk","talk",-212,-440,70],["gas","gas",-150,-172,122,150],["brk","brk",-296,-138,122,116],["nitro","nitro",-284,-250,92],["horn","horn",-216,-432,72],["lft","lft",28,-168,136],["rgt","rgt",196,-168,136],["vup","up",44,-292,104],["vdn","down",212,-292,104]]:
+		var r:=Rbtn.new(); r.h=self; r.id=q[0]; r.icon=q[1]; r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if q[2]<0 else Control.PRESET_BOTTOM_LEFT); r.offset_left=q[2]; r.offset_top=q[3]; r.offset_right=q[2]+q[4]; r.offset_bottom=q[3]+(q[5] if q.size()>5 else q[4]); r.mouse_filter=Control.MOUSE_FILTER_IGNORE; tl.add_child(r); tb[q[0]]=r
+# the driving buttons press the same things as the keys on a laptop
+const ACT:={"gas":"fw","brk":"bk","lft":"lf","rgt":"rt","vup":"up","vdn":"dn"}
+# a thumb may slide from one of these to its neighbour without being lifted
+const SLIDE:=[["lft","rgt","vup","vdn"],["gas","brk","nitro"]]
+const DRIVE:=["gas","brk","lft","rgt","nitro","horn"]
+var running:=false; var run_t:=0
+func under(p:Vector2)->String:
+	for k in tb: if tb[k].visible and tb[k].hit(p): return k
+	return ""
 func set_touch(on:bool)->void:
 	stk_was=[Vector2(9,9),-9]; tl.visible=on and m.started
 var wants:=false
@@ -49,10 +58,10 @@ func _input(e:InputEvent)->void:
 		if not m.touch: m.touch=true; tl.visible=true; Input.mouse_mode=0
 		if e.pressed:
 			if phone_open or auc.visible: return
-			for k in tb: var r:Control=tb[k]; if r.visible and r.get_global_rect().get_center().distance_to(e.position)<r.size.x*.56: btn_ids[e.index]=k; press(k,true); return
+			var k:=under(e.position); if k!="": btn_ids[e.index]=k; press(k,true); return
 			if Rect2(ov.size.x-96,14,82,82).has_point(e.position): toggle_phone(); return
 			if song_box().grow(8).has_point(e.position): m.flip_song(); return
-			if e.position.x<ov.size.x*.42 and sid<0: sid=e.index; so=e.position; stick=Vector2.ZERO
+			if e.position.x<ov.size.x*.42 and sid<0 and not m.veh: sid=e.index; so=e.position; stick=Vector2.ZERO
 			elif lid<0: lid=e.index
 		else:
 			if btn_ids.has(e.index): press(btn_ids[e.index],false); btn_ids.erase(e.index)
@@ -61,20 +70,31 @@ func _input(e:InputEvent)->void:
 	elif e is InputEventMouseButton and e.pressed and e.button_index==1 and not m.touch and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED and not phone_open and song_box().has_point(e.position): m.flip_song(); get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag:
 		if e.index==sid: var d:Vector2=(e.position-so)/78.; stick=d.limit_length(1.); stick.y=-stick.y
+		elif btn_ids.get(e.index,"") in DRIVE or btn_ids.get(e.index,"") in ["vup","vdn"]:
+			var a:String=btn_ids[e.index]; var b:=under(e.position)
+			if b!="" and b!=a: for g in SLIDE: if a in g and b in g: press(a,false); btn_ids[e.index]=b; press(b,true); return
 		elif e.index==lid or (btn_ids.get(e.index,"")=="fire"): m.look(e.relative*.0052); look_idle=0
 var song_t:=0.
 func song_box()->Rect2: return Rect2(ov.size.x-90,104 if m.touch else 130,68,60)
 func press(k:String,on:bool)->void:
-	tb[k].on=on; tb[k].queue_redraw(); 
-	if k=="fire":
-		firing=on; fire_tap=fire_tap or on
-	elif on: held.erase(k); pressed_at[k]=Engine.get_physics_frames(); Input.action_press(k)
-	elif Engine.get_physics_frames()<=pressed_at.get(k,-9)+1: held[k]=true
-	else: Input.action_release(k)
+	tb[k].on=on; tb[k].queue_redraw()
+	if k=="fire": firing=on; fire_tap=fire_tap or on; return
+	if k=="dn": # running: one tap switches it on, the next one off. Held down, he runs until it is let go
+		if on: running=not running; run_t=Engine.get_physics_frames()
+		elif running and Engine.get_physics_frames()-run_t>42: running=false
+		tb.dn.on=running; return
+	var a:String=ACT.get(k,k)
+	if on: held.erase(a); pressed_at[a]=Engine.get_physics_frames(); Input.action_press(a)
+	elif Engine.get_physics_frames()<=pressed_at.get(a,-9)+1: held[a]=true
+	else: Input.action_release(a)
 var stk_was:=[Vector2(9,9),-9]; var held:={}; var pressed_at:={}; var fire_tap:=false
 func _physics_process(_dt:float)->void:
 	for k in held.keys(): if Engine.get_physics_frames()>pressed_at[k]+1: held.erase(k); Input.action_release(k)
+# in and out of a vehicle: every finger starts afresh, and the buttons change
 func vehicle(v)->void:
+	for i in btn_ids: press(btn_ids[i],false)
+	btn_ids.clear(); sid=-1; lid=-1; stick=Vector2.ZERO; running=false; tb.dn.on=false; tb.dn.queue_redraw(); stk_was=[Vector2(9,9),-9]
+	var f:Control=tb.fire; var at:=Vector2(-420,-206) if v else Vector2(-150,-150); f.offset_left=at.x; f.offset_top=at.y; f.offset_right=at.x+118; f.offset_bottom=at.y+118; dial.visible=v!=null; var dx:=0. if m.touch else -530.; dial.offset_left=dx-68; dial.offset_right=dx+68
 	if v: toast(v.label())
 func gun_label()->void:
 	if m.gun_i>=0: toast(m.GUNS[m.gun_i][0])
@@ -84,24 +104,34 @@ func line(t:String)->void: ln.text=t; ln_t=4.
 func untouch()->void: unt=1.
 func bubble(n,t:String)->void:
 	var b=bub[0]; for q in bub: if q.t<b.t: b=q
-	b.n=n; b.t=3.2; b.l.text=t; b.l.reset_size()
+	b.n=n; b.t=4.; b.l.text=t; b.l.reset_size()
 func _process(dt:float)->void:
 	if not m or not m.started: return
 	look_idle+=dt; unt=maxf(0,unt-dt*.7); tst_t-=dt; tst.modulate.a=clampf(tst_t*2.,0,1); ln_t-=dt; ln.modulate.a=clampf(ln_t*2.,0,1)
 	for b in bub:
 		b.t-=dt; var ok:bool=b.t>0 and is_instance_valid(b.n); if ok: var p:Vector3=b.n.get_global_transform_interpolated().origin+Vector3(0,2.45*b.n.c.sc,0); ok=not m.cam.is_position_behind(p); if ok: b.l.position=m.cam.unproject_position(p)-Vector2(b.l.size.x/2,b.l.size.y); b.l.modulate.a=clampf(b.t*3,0,1)
 		b.l.visible=ok
-	tb.fly.visible=m.veh!=null; tb.fire.visible=m.gun_i>=0; tb.gun.show_icon("gun" if m.gun_i<0 else "nogun"); tb.up.show_icon("up" if m.veh else "jump"); tb.dn.show_icon("run" if not m.veh else ("down" if m.veh.flying else "brake")); if m.veh: tb.fly.show_icon("land" if m.veh.flying else "fly")
+	tb.fly.visible=m.veh!=null; tb.fire.visible=m.gun_i>=0; tb.gun.show_icon("gun" if m.gun_i<0 else "nogun"); var dr:bool=m.veh!=null; tb.up.visible=not dr; tb.dn.visible=not dr; for k in DRIVE: tb[k].visible=dr
+	tb.vdn.visible=dr and m.veh.flying; tb.vup.visible=dr and (m.veh.flying or m.veh.kind=="heli")
+	if m.veh: tb.fly.show_icon("land" if m.veh.flying else "fly")
 	tb.use.show_icon("exit" if m.veh else (m.zone if m.zone!="" else "car"))
 	tb.talk.visible=m.veh==null
 	var near:=false; if not m.veh: for v in m.vehicles: if v.global_position.distance_to(m.focus)-v.hs.z*.6<5.2: near=true; break
 	tb.use.visible=m.veh!=null or near or m.zone!=""; var h:=""
 	if m.zone!="" and not m.veh: h={"auction":"join the auction","chai":"drink chai","throne":"sit on the throne","lift":"take the lift","sit":"sit down"}[m.zone]; h=h.capitalize().left(1)+h.substr(1) if m.touch else "E: "+h
-	elif m.veh and not m.touch: h="Space up, Shift down, F land, E jump out" if m.veh.flying else "F: fly   E: get out   H: horn   Space/Shift: up/brake"
+	elif m.veh and not m.touch: h="W: go   Space: up   Shift: down   C: nitro   F: land   E: jump out" if m.veh.flying else "W: gas   S: brake   C: nitro   F: fly   H: horn   E: get out"
 	elif near and not m.touch: h="E: get in"
 	hint.text=h if not phone_open else ""; ov_t-=dt; if stick!=stk_was[0] or sid!=stk_was[1]: stk_was=[stick,sid]; stk.queue_redraw()
 	if ov_t<=0.: ov_t=.066; ov.queue_redraw()
 class Rbtn extends Control:
+	func hit(p:Vector2)->bool:
+		var q:=get_global_rect(); return q.grow(9.).has_point(p) if id=="gas" or id=="brk" else q.get_center().distance_to(p)<q.size.x*.56
+	# foot pedals: rubber pads with ridges, the gas tall and the brake wide
+	func pedal()->void:
+		var tall:=id=="gas"; var q:=Rect2(Vector2(size.x*.12,3) if tall else Vector2(3,size.y*.12),Vector2(size.x*.76,size.y-6) if tall else Vector2(size.x-6,size.y*.76)); if on: q=q.grow(-4)
+		var c:=Color(.94,.72,.24,.95) if on else Color(.13,.07,.03,.66); draw_style_box(h.sb(c,22,3,Color(.94,.72,.24,.95)),q); ink=h.INK if on else Color("fff3d6")
+		var n:=6 if tall else 4
+		for i in n: var y:=q.position.y+q.size.y*(i+1.)/(n+1.); draw_line(Vector2(q.position.x+q.size.x*.2,y),Vector2(q.end.x-q.size.x*.2,y),ink,6.,true)
 	var h; var id:=""; var on:=false; var icon:=""; var ink:=Color.WHITE; var o:=Vector2.ZERO; var k:=1.
 	func show_icon(n:String)->void:
 		if n!=icon: icon=n; queue_redraw()
@@ -120,6 +150,7 @@ class Rbtn extends Control:
 	func car()->void: F([-.62,-.12,-.42,-.58,.42,-.58,.62,-.12,.84,.02,.84,.5,-.84,.5,-.84,.02]); F([-.42,-.14,-.3,-.42,.3,-.42,.42,-.14],back()); O(-.55,.18,.12,back()); O(.55,.18,.12,back()); F([-.76,.5,-.44,.5,-.44,.74,-.76,.74]); F([.44,.5,.76,.5,.76,.74,.44,.74])
 	func plane()->void: F([0,-.98,.13,-.72,.13,-.26,.95,.24,.95,.42,.13,.16,.1,.58,.36,.8,.36,.94,0,.82,-.36,.94,-.36,.8,-.1,.58,-.13,.16,-.95,.42,-.95,.24,-.13,-.26,-.13,-.72])
 	func _draw()->void:
+		if id=="gas" or id=="brk": pedal(); return
 		var r:=size.x/2; o=size/2; k=r*.56; ink=h.INK if on else Color("fff3d6"); draw_circle(o,r,Color(.94,.72,.24,.95) if on else Color(.13,.07,.03,.62),true,-1,true); draw_arc(o,r-2,0,TAU,48,Color(.94,.72,.24,.95),3,true)
 		match icon:
 			"jump": O(.12,-.84,.2); L([.06,-.48,-.04,.02],.3); L([.06,-.5,.5,-.72,.72,-1.02]); L([.02,-.46,-.42,-.34,-.62,-.66]); L([-.02,.06,.4,.12,.34,.5],.2); L([-.06,.06,-.3,.36,-.68,.42],.2); L([-.5,.92,.5,.92],.12)
@@ -133,6 +164,10 @@ class Rbtn extends Control:
 			"down": L([0,-.8,0,.7],.24); L([-.58,.16,0,.76,.58,.16],.24)
 			"brake": R(0,0,.62,.15); R(0,0,.98,.13,-.7,.7); R(0,0,.98,.13,PI-.7,PI+.7); L([0,-.3,0,.08],.17); O(0,.34,.1)
 			"fly": plane()
+			"lft": F([-.78,0,.5,-.78,.5,.78])
+			"rgt": F([.78,0,-.5,-.78,-.5,.78])
+			"nitro": F([-.02,-1.,.34,-.5,.42,-.18,.62,-.4,.76,.2,.56,.7,.2,.94,-.2,.94,-.56,.7,-.76,.2,-.6,-.24,-.3,.02,-.24,-.5]); F([.0,-.06,.32,.4,.2,.74,-.2,.74,-.32,.4],back())
+			"horn": F([-.9,-.2,-.46,-.2,.16,-.66,.16,.66,-.46,.2,-.9,.2]); R(.16,0,.42,.13,-.8,.8); R(.16,0,.76,.13,-.8,.8)
 			"land": var s:=o; o+=Vector2(0,-.24)*k; k*=.78; plane(); k/=.78; o=s; L([-.8,.94,.8,.94],.14)
 			"car": car()
 			"exit": L([.1,-.86,-.72,-.86,-.72,.86,.1,.86],.17); L([-.26,0,.86,0],.19); L([.46,-.42,.9,0,.46,.42],.19)
@@ -176,18 +211,31 @@ class Overlay extends Control:
 		if not on: draw_line(sc_+Vector2(-22,20),sc_+Vector2(24,-22),h.INK,7,true); draw_line(sc_+Vector2(-22,20),sc_+Vector2(24,-22),h.G,3.5,true)
 		if not m.touch: T(Vector2(W-56,sb_.end.y+20),"M: SONG",16,h.CR,1)
 		if h.unt>0: T(Vector2(W/2,178),"Bullets can't touch Sheru Bhai",22,Color(1,.85,.45,h.unt),1)
-		if m.gun_i>=0 or (m.veh and m.touch): var q:=Vector2(W/2,H/2); for d in [Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)]: draw_line(q+d*6,q+d*15,Color(0,0,0,.6),5); draw_line(q+d*6,q+d*15,Color.WHITE,2.5)
+		if m.gun_i>=0: var q:=Vector2(W/2,H/2); for d in [Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)]: draw_line(q+d*6,q+d*15,Color(0,0,0,.6),5); draw_line(q+d*6,q+d*15,Color.WHITE,2.5)
 		if m.gun_i>=0 and not m.touch: T(Vector2(W-24,H-28),m.GUNS[m.gun_i][0],24,h.CR,2)
-		if m.veh: var y:=H-34 if not m.touch else H-24.; T(Vector2(W/2 if m.touch else 150.,y),"%d km/h"%int(absf(m.veh.speed)*3.6)+("   %d m"%int(m.focus.y) if m.veh.flying else ""),34,h.CR,1)
 		if m.race_i>=0: T(Vector2(W/2,60),"Ring %d of 12   %.1f s"%[m.race_i+1,m.race_t],26,h.G,1)
 	func seg(c:Vector2,R:float,a:Vector2,b:Vector2,col:Color,w:float)->void:
 		var d:=b-a; var L:=d.length(); if L<.1: return
 		d/=L; var t:=-a.dot(d); var q:=a+d*t; var k:=R*R-q.length_squared(); if k<=0: return
 		k=sqrt(k); var t0:=maxf(0,t-k); var t1:=minf(L,t+k); if t1>t0: draw_line(c+a+d*t0,c+a+d*t1,col,w)
+# the round speed dial: needle, numbers, and the height while flying
+class Dial extends Control:
+	var h; var n:=0
+	func _process(_d:float)->void:
+		n+=1; if visible and n%2==0: queue_redraw()
+	func _draw()->void:
+		var v=h.m.veh; if not v: return
+		var o:=size/2; var r:=size.x/2; var kmh:float=absf(v.speed)*3.6; var mx:float=ceilf(v.most()*1.4*3.6/80.)*80.; var A:=PI*.75; var S:=PI*1.5; var f:=clampf(kmh/mx,0.,1.); var hot:=Color("ff8a2a") if not v.nitro else Color("58b0ff")
+		draw_circle(o,r,Color(.08,.04,.02,.72),true,-1,true); draw_arc(o,r-2,0,TAU,56,h.G,3,true); draw_arc(o,r-13,A,A+S,40,Color(1,1,1,.16),8,true)
+		if f>.005: draw_arc(o,r-13,A,A+S*f,40,hot,8,true)
+		for i in 9: var d:=Vector2.from_angle(A+S*i/8.); draw_line(o+d*(r-20),o+d*(r-(30 if i%2==0 else 26)),h.CR,2.5,true)
+		var e:=Vector2.from_angle(A+S*f); draw_line(o+e*30,o+e*(r-17),Color("ff4a30"),5,true); draw_circle(o+e*(r-17),2.5,Color("ff4a30"),true,-1,true)
+		var t:=str(int(kmh)); var w:float=h.bold.get_string_size(t,0,-1,36).x; draw_string(h.bold,o+Vector2(-w/2,12),t,0,-1,36,h.CR); w=h.bold.get_string_size("km/h",0,-1,16).x; draw_string(h.bold,o+Vector2(-w/2,r-20),"km/h",0,-1,16,h.G)
+		if v.flying: t="%d m high"%int(h.m.focus.y); draw_string_outline(h.bold,Vector2(size.x+12,o.y+8),t,0,-1,24,8,Color(.08,.04,.01,.8)); draw_string(h.bold,Vector2(size.x+12,o.y+8),t,0,-1,24,h.CR)
 class Stick extends Control:
 	var h
 	func _draw()->void:
-		if not h.m.touch or not h.m.started: return
+		if not h.m.touch or not h.m.started or h.m.veh: return
 		var H:=size.y; var o:Vector2=h.so if h.sid>=0 else Vector2(150,H-140); draw_circle(o,78,Color(.13,.07,.03,.4)); draw_arc(o,78,0,TAU,48,Color(.94,.72,.24,.8),3,true); draw_circle(o+Vector2(h.stick.x,-h.stick.y)*60,32,Color(.94,.72,.24,.92))
 # ---------- phone ----------
 func phone_ui()->void:
