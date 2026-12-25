@@ -11,6 +11,7 @@ func shot(n:String)->void:
 func view(y:float,p:float,d:=0.)->void: m.yaw=y; m.pitch=p; if d>0: m.dist=d
 func tap(a:String)->void: Input.action_press(a); await get_tree().physics_frame; await get_tree().physics_frame; Input.action_release(a); await get_tree().physics_frame
 func _ready()->void:
+	if m.test=="warm": warm(); return
 	await w(.4); await shot("00_start"); m.hud.start_p.get_meta("play").pressed.emit(); call(m.test)
 func done()->void: print("RESULT ok=%d bad=%d"%[ok,bad]); get_tree().quit(bad)
 func rules()->void:
@@ -370,3 +371,184 @@ func mix()->void: # a short scene for listening to the balance: the recording go
 func sndpage()->void:
 	await w(.5); m.started=true; m.hud.toggle_phone(); m.hud.page("music"); await w(.6); await shot("snd1"); m.set_loud(1); m.set_chatty(2); m.hud.page("music"); await w(.2); await shot("snd2")
 	chk("sounds soft",AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Sounds"))<-5.); chk("voices off",AudioServer.is_bus_mute(AudioServer.get_bus_index("Voices"))); m.set_loud(2); chk("sounds off",AudioServer.is_bus_mute(AudioServer.get_bus_index("Sounds"))); chk("song on its own",m.music.bus=="Master"); done()
+func cost()->void: # what one picture of the game costs, at the quality a phone uses
+	m.world.auto_time=false; m.started=true; m.touch=true; var G=Performance.get_monitor; var arg:=0
+	for a in OS.get_cmdline_user_args(): if a.begins_with("spot="): arg=int(a.substr(5))
+	var q:Array=[["street",Vector3(9,.3,40),PI],["mansion",Vector3(0,.3,-60),0.],["crossing",Vector3(70,.3,75),PI*.75],["high",Vector3(0,90,60),PI]][arg]
+	m.set_tier(0); m.teleport(q[1]); m.yaw=q[2]; m.pitch=-.12; if arg==3: m.pl.set_physics_process(false); m.set_physics_process(false); m.pl.global_position.y=90.
+	for i in 40: await get_tree().process_frame
+	for t in [0,1]:
+		m.set_tier(t); for i in 6: await get_tree().process_frame
+		print("COST %s tier %d draws %d objects %d triangles %dk"%[q[0],t,G.call(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),G.call(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),G.call(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)/1000])
+	done()
+func fxpool()->void:
+	var F:=func(n:int): for i in n: await get_tree().physics_frame
+	m.traffic_on=false; m.people(false); m.started=true; m.teleport(Vector3(9,.3,62)); m.police_off=true; await F.call(60); m.select_gun(5)
+	for r in 5:
+		for i in 90: m.gun_t=0.; m.shoot(); await get_tree().physics_frame
+		await F.call(150); print("PIECES ",m.fx.count)
+	done()
+func newer()->void: # the son rides along, bullets, burning cars, falling from high up
+	var F:=func(n:int): for i in n: await get_tree().physics_frame
+	m.traffic_on=false; m.people(false); m.started=true; m.world.auto_time=false; m.teleport(Vector3(9,.3,62)); await F.call(120)
+	for k in ["super","cruiser","heli","jet","royal","sportbike","fighter","plane"]:
+		var v=m.spawn(k,m.pl.global_position+Vector3(-9,.4,6),0.); await F.call(10); m.enter(v); await F.call(40)
+		var d:float=m.son.global_position.distance_to(v.global_position); chk("son sits in %s (%.1f m)"%[k,d],m.son.car==v and d<v.hs.z+1.6 and m.son.c.pose in ["drive","ride"])
+		m.set_meta("inp",Vector2(0,1)); await F.call(90); m.set_meta("inp",Vector2.ZERO); chk("he stays in his seat while %s drives"%k,m.son.global_position.distance_to(v.global_position)<v.hs.z+1.6); v.speed=0.; m.leave(); await F.call(50); chk("both get out of %s"%k,m.son.car==null and m.son.global_position.distance_to(m.pl.global_position)<9. and m.son.c.pose!="drive"); m.vehicles.erase(v); v.queue_free(); m.teleport(Vector3(9,.3,62)); await F.call(30)
+	# falling
+	for go in [0.,1.]:
+		m.teleport(Vector3(0,75,-45)); m.set_meta("inp",Vector2(0,go*.6)); var seen:={}; var last:=0.; var still:=0; var tl:=0.
+		for i in 420:
+			await get_tree().physics_frame; seen[m.ch.pose]=true; if m.ch.pose=="sky": tl=maxf(tl,1.-m.ch.sk.global_basis.y.normalized().y)
+			if m.ch.busy>0. and m.ch.sk.global_basis.y.y<-.5: seen["head over"]=true
+			if m.ch.busy>0.: seen[m.ch.how]=true
+			if m.son.c.pose=="sky": seen["son sky"]=true
+			still=still+1 if m.pl.is_on_floor() and m.ch.busy<=0. else 0; if still>4: break
+		print("FALL ",seen.keys()," lean ",snappedf(tl,.01)); chk("falls lying on the wind",seen.has("sky") and tl>.55); chk("feet first before the ground",seen.has("reach")); chk("lands with a "+("roll" if go>0. else "knee"),seen.has("roll" if go>0. else "kneel")); chk("the roll turns him right over",go==0. or seen.has("head over")); chk("son falls beside him",seen.has("son sky"))
+		m.set_meta("inp",Vector2.ZERO); await F.call(150); chk("stands straight again",m.ch.body.transform.is_equal_approx(m.ch.body_t) and m.pl.is_on_floor()); chk("son is with him",m.son.global_position.distance_to(m.pl.global_position)<6. and absf(m.son.global_position.y-m.pl.global_position.y)<1.2)
+	# a small jump is still a small jump
+	m.teleport(Vector3(9,.3,62)); await F.call(40); var P:={}; await tap("up"); for i in 70: await get_tree().physics_frame; P[m.ch.pose]=true
+	chk("a normal jump has no dive in it",not P.has("sky") and not P.has("reach"))
+	# shooting
+	m.touch=true
+	for k in ["super","sedan","cruiser","boxy"]:
+		m.clear_wanted(); m.police_off=true; m.teleport(Vector3(9,.3,62)); await F.call(20); var v=m.spawn(k,Vector3(9,.1,78),PI/2); await F.call(20); m.yaw=PI; m.pitch=-.05; m.select_gun(0); await F.call(20); var h0:int=v.hp; var n:=0
+		while is_instance_valid(v) and not v.wreck and n<20: m.gun_t=0.; m.shoot(); n+=1; await F.call(16); if n==1: chk("first bullet reaches %s"%k,v.hp==h0-1)
+		chk("%s explodes after some shots (%d)"%[k,n],is_instance_valid(v) and v.wreck and n>=5 and n<=9); chk("the wreck stays and burns",is_instance_valid(v) and v.fire!=null and not m.vehicles.has(v)); await F.call(200); chk("the wreck lies on the ground",is_instance_valid(v) and v.global_position.y<.8 and not v.air); m.select_gun(-1); v.scrap(); await F.call(5)
+	var x=m.person("tiger",Vector3(9,.05,80),0.); x.fixed=true; m.select_gun(0); await F.call(30); m.gun_t=0.; m.shoot(); await F.call(12); chk("bullet reaches a person",x.dead)
+	var v3=m.spawn("sedan",Vector3(9,.1,84),PI/2); await F.call(20); m.select_gun(4); await F.call(20); m.gun_t=0.; m.shoot(); await F.call(60); chk("rocket blows it up",not is_instance_valid(v3) or v3.wreck)
+	# hundreds of shots must not leave anything behind
+	m.select_gun(5); for i in 60: m.gun_t=0.; m.shoot(); await get_tree().physics_frame
+	await w(2.5); var c0:int=m.fx.count; for i in 200: m.gun_t=0.; m.shoot(); await get_tree().physics_frame
+	await w(2.5); print("EFFECT PIECES ",c0," -> ",m.fx.count); chk("effects are reused",m.fx.count<=c0+25); done()
+func freeze()->void: # walks away after every change of quality and checks that the picture on the screen really follows
+	m.world.auto_time=false; m.traffic_on=false; m.started=true; m.hud.root.visible=false; m.phone=true
+	var spots:=[Vector3(9,.3,40),Vector3(9,.3,320),Vector3(0,.3,-60)]; var last:Image=null; var i:=0
+	for q in [1,0,1,0,2,0,2,1,0]:
+		if q==0 and i>2: m.easy=(m.easy+1)%4; m.sharp=[1.,1.,.84,.7][m.easy]
+		m.set_tier(q); await get_tree().process_frame; m.teleport(spots[i%3]); m.yaw=PI+i; i+=1; for k in 5: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; var g:=get_viewport().get_texture().get_image(); g.resize(64,36); g.convert(Image.FORMAT_RGB8)
+		if last:
+			var a:=g.get_data(); var b:=last.get_data(); var s:=0.
+			for k in a.size(): s+=absf(a[k]-b[k])
+			chk("quality %d: the picture moves (%.1f)"%[q,s/a.size()],s/a.size()>4.)
+		last=g
+	done()
+func cpu()->void: # how long the game's own thinking takes for one step, with a full street
+	var F:=func(n:int): for i in n: await get_tree().physics_frame
+	seed(5); m.world.auto_time=false; m.started=true; m.tier=1; m.teleport(Vector3(9,.3,110)); await F.call(400); m.set_meta("inp",Vector2(0,.5)); await F.call(60)
+	for r in 4:
+		var a:=Time.get_ticks_usec(); for i in 200: await get_tree().physics_frame
+		print("CPU %.2f ms a step, people %d, cars %d"%[(Time.get_ticks_usec()-a)/200000.,m.npcs.size(),m.vehicles.size()])
+	done()
+func pics1()->void: # the fall and the landing on one knee, step by step
+	m.world.auto_time=false; m.started=true; m.hud.root.visible=false; m.set_tier(0); m.traffic_on=false; m.people(false); m.teleport(Vector3(0,60,-45)); m.yaw=PI-.9; m.pitch=-.1; m.dist=4.2; var F:=func(k:int): for i in k: await get_tree().physics_frame
+	await F.call(65); await shot("f0"); await F.call(40); m.yaw=PI/2.; m.pitch=-.35; await F.call(3); await shot("f1")
+	while not (m.ch.pose=="reach"): await get_tree().physics_frame
+	await F.call(4); await shot("f2")
+	while m.ch.busy<=0.: await get_tree().physics_frame
+	m.pitch=-.12; await F.call(9); await shot("f3"); await F.call(28); await shot("f4"); done()
+func pics1b()->void: # the roll
+	m.world.auto_time=false; m.started=true; m.hud.root.visible=false; m.set_tier(0); m.traffic_on=false; m.people(false); var F:=func(k:int): for i in k: await get_tree().physics_frame
+	m.teleport(Vector3(0,28,-45)); m.set_meta("inp",Vector2(0,.6)); m.yaw=PI; await F.call(60); 
+	while m.ch.busy<=0.: await get_tree().physics_frame
+	m.set_process(false); m.cam.fov=50; for i in 6: await F.call(6); m.cam.global_position=m.pl.global_position+Vector3(4.2,1.3,.5); m.cam.look_at(m.pl.global_position+Vector3(0,.8,0)); await get_tree().process_frame; await shot("r%d"%i)
+	done()
+func pics2()->void: await seats(["heli"])
+func pics2b()->void: await seats(["jet"])
+func pics2c()->void: # the bullet on its way, and the burnt car from near
+	m.world.auto_time=false; m.started=true; m.hud.root.visible=false; m.set_tier(0); m.traffic_on=false; m.people(false); m.teleport(Vector3(9,.3,62)); var F:=func(k:int): for i in k: await get_tree().physics_frame
+	var v=m.spawn("sedan",Vector3(9,.1,84),PI/2.6,"9c1420"); m.yaw=PI; m.pitch=-.05; m.select_gun(1); await F.call(40); m.set_process(false); m.cam.global_position=Vector3(14,2.6,64); m.cam.look_at(Vector3(9,.9,76)); m.gun_t=0.; m.shoot(); await F.call(2); await get_tree().process_frame; await shot("b8"); await F.call(4); await shot("b9"); v.hurt(3); await F.call(70); m.cam.global_position=Vector3(12,2.4,76); m.cam.look_at(Vector3(9,1.,84)); await F.call(2); await shot("c0"); v.hurt(3); await F.call(26); await shot("c1"); await F.call(230); await shot("c2"); done()
+func seats(L:Array)->void:
+	m.world.auto_time=false; m.started=true; m.hud.root.visible=false; m.set_tier(0); m.traffic_on=false; m.people(false); var F:=func(k:int): for i in k: await get_tree().physics_frame
+	for k in L:
+		m.teleport(Vector3(9,.3,62)); var v=m.spawn(k,Vector3(9,.2,72),0.); await F.call(4); m.enter(v); await F.call(40); m.set_process(false); m.cam.fov=50
+		for a in 2:
+			var c:Vector3=v.global_position+(v.SEAT[k][0] if v.SEAT.has(k) else Vector3(0,1,0)); m.cam.global_position=c+[Vector3(2.4,1.3,3.),Vector3(-3.4,1.1,.2)][a]; m.cam.look_at(c); await get_tree().process_frame; await shot("s_%s%d"%[k,a])
+		m.set_process(true); m.leave(); m.vehicles.erase(v); v.queue_free()
+	done()
+func pics3()->void: await blow(0)
+func pics4()->void: await blow(1)
+func blow(half:int)->void:
+	m.world.auto_time=false; m.started=true; m.hud.root.visible=false; m.set_tier(half); m.traffic_on=false; m.people(false); m.teleport(Vector3(9,.3,62)); var F:=func(k:int): for i in k: await get_tree().physics_frame
+	var v=m.spawn("sedan",Vector3(6,.1,74),PI/2.6,"9c1420"); m.yaw=PI; m.pitch=-.08; await F.call(20)
+	if half==0:
+		m.select_gun(1); await F.call(30); m.gun_t=0.; m.shoot(); await get_tree().process_frame; await shot("b0"); v.hurt(3); await F.call(50); await shot("b1"); v.hurt(3); await F.call(28); await shot("b2")
+	else:
+		v.hurt(4); await F.call(30); v.hurt(4)
+		while not v.wreck: await get_tree().physics_frame
+		for i in 5: await F.call([3,8,14,40,120][i]); await shot("b%d"%(3+i))
+	done()
+func parts()->void: # which things are drawn, seen from the street
+	m.world.auto_time=false; m.started=true; m.set_tier(0); m.teleport(Vector3(9,.3,40)); m.yaw=PI; m.pitch=-.12; var G=Performance.get_monitor
+	for i in 30: await get_tree().process_frame
+	var rows:={}; var P:Array=m.cam.get_frustum(); var cp:Vector3=m.cam.global_position
+	for q in get_tree().root.find_children("*","GeometryInstance3D",true,false):
+		if not q.is_visible_in_tree(): continue
+		var bb:AABB=q.global_transform*q.get_aabb(); var ce:=bb.get_center(); var r:=bb.size.length()*.5; var ok:=true
+		for pl in P: if pl.distance_to(ce)>r: ok=false
+		if not ok or (q.visibility_range_end>0. and ce.distance_to(cp)>q.visibility_range_end): continue
+		var ms:Mesh=q.mesh if q is MeshInstance3D else (q.multimesh.mesh if q is MultiMeshInstance3D else null); if not ms: continue
+		var o:Node=q; while o.get_parent() and o.get_parent()!=m and o.get_parent()!=m.world: o=o.get_parent()
+		var k:String=("person" if o is Npc else "vehicle" if o is Vehicle else String(q.name).rstrip("0123456789") if o==q else String(o.name).rstrip("0123456789@")) ; var far:=" far" if ce.distance_to(cp)>90. else " near"; if q is MultiMeshInstance3D: far=" multi"; k=q.get_meta("kind","?")+" (%d surfaces, %d triangles)"%[ms.get_surface_count(),ms.get_faces().size()/3]
+		var a:Array=rows.get_or_add(k+far,[0,0]); a[0]+=ms.get_surface_count(); a[1]+=1
+	var L:=rows.keys(); L.sort_custom(func(a,b): return rows[a][0]>rows[b][0]); for k in L.slice(0,40): print("PART %4d draws %4d things  %s"%[rows[k][0],rows[k][1],k])
+	done()
+func costs()->void: # leaves out one thing at a time and times the picture
+	m.world.auto_time=false; m.started=true; m.touch=true; m.set_tier(0); m.teleport(Vector3(9,.3,40)); m.yaw=PI; m.pitch=-.12
+	for i in 30: await get_tree().process_frame
+	m.set_physics_process(false); m.pl.set_physics_process(false); for x in m.npcs+m.vehicles: x.set_physics_process(false)
+	var by:={}; for q in get_tree().root.find_children("*","MultiMeshInstance3D",true,false): by.get_or_add(q.get_meta("kind","?"),[]).append(q)
+	var G:Array=[]; for q in m.world.get_children(): if q is MeshInstance3D and q.material_override==m.world.ground: G.append(q)
+	var B:=[]; for k in ["b0","b1","b2","b3","b4"]: B+=by.get(k,[])
+	var W:=[]; for k in ["t0","t1","t2","t3","t4"]: W+=by.get(k,[])
+	var sets:=[["everything",[]],["ground",G],["trees",by.get("tree",[])],["shops below",B],["towers",W],["houses",by.get("house",[])],["palms lamps bushes",by.get("palm",[])+by.get("lamp",[])+by.get("bush",[])],["people",m.npcs],["cars",m.vehicles],["buttons and map",[m.hud.root]],["everything",[]]]
+	for s in sets:
+		var was:=[]; for q in s[1]: was.append(q.visible); q.visible=false
+		for i in 3: await get_tree().process_frame
+		var a:=Time.get_ticks_usec(); for i in 12: await RenderingServer.frame_post_draw
+		print("TIME %6.1f ms without %s (%d)"%[(Time.get_ticks_usec()-a)/12000.,s[0],s[1].size()])
+		for i in s[1].size(): s[1][i].visible=was[i]
+	done()
+func costs2()->void:
+	m.world.auto_time=false; m.started=true; m.touch=true; m.set_tier(0); m.teleport(Vector3(9,.3,40)); m.yaw=PI; m.pitch=-.12
+	for i in 30: await get_tree().process_frame
+	m.set_physics_process(false); m.pl.set_physics_process(false); for x in m.npcs+m.vehicles: x.set_physics_process(false)
+	var v:=get_viewport(); var W=m.world
+	var T:=[["everything",func(_o): pass],["no smoothing",func(o): v.msaa_3d=1 if o else 0],["plain sky",func(o): W.env.background_mode=2 if o else 1],["no fill light",func(o): W.fill.visible=o],["no sunlight",func(o): W.sun.visible=o],["no fog",func(o): W.env.fog_enabled=o],["70% size",func(o): v.scaling_3d_scale=1. if o else .7],["no world",func(o): W.visible=o],["no rain boxes",func(o): W.goldp.visible=o],["water",func(o): for q in W.get_children(): if q is MeshInstance3D and q.material_override: q.visible=o],["everything",func(_o): pass]]
+	for s in T:
+		s[1].call(false); for i in 3: await get_tree().process_frame
+		var a:=Time.get_ticks_usec(); for i in 14: await RenderingServer.frame_post_draw
+		print("TIME %6.1f ms with %s"%[(Time.get_ticks_usec()-a)/14000.,s[0]]); s[1].call(true)
+	done()
+func cpu2()->void: # who does the thinking: leaves out one group at a time
+	seed(5); m.world.auto_time=false; m.started=true; m.tier=0; m.teleport(Vector3(9,.3,110)); for i in 300: await get_tree().physics_frame
+	var N:Array=m.npcs.duplicate(); var V:Array=m.vehicles.duplicate()
+	var T:=[["everything",func(_o): pass],["no people",func(o): for x in N: if is_instance_valid(x): x.set_physics_process(o)],["no cars",func(o): for x in V: if is_instance_valid(x): x.set_physics_process(o)],["no main step",func(o): m.set_physics_process(o)],["no main picture step",func(o): m.set_process(o)],["no buttons",func(o): m.hud.set_process(o)],["everything",func(_o): pass]]
+	for s in T:
+		s[1].call(false); await get_tree().physics_frame; var a:=Time.get_ticks_usec(); for i in 240: await get_tree().physics_frame
+		print("CPU %.2f ms with %s"%[(Time.get_ticks_usec()-a)/240000.,s[0]]); s[1].call(true)
+	done()
+
+func frames()->void: # the same walk through the street, timed
+	seed(5); m.world.auto_time=false; m.started=true; m.touch=true
+	if "easy" in m: m.easy=1
+	m.set_tier(0); m.yaw=PI; m.pitch=-.1; m.teleport(Vector3(9,.3,40)); m.set_meta("inp",Vector2(0,.6)); for i in 25: await get_tree().process_frame
+	for r in 3:
+		var a:=Time.get_ticks_usec(); for i in 40: await RenderingServer.frame_post_draw
+		print("FRAME %.1f ms"%((Time.get_ticks_usec()-a)/40000.))
+	done()
+
+func snap64()->PackedByteArray:
+	await RenderingServer.frame_post_draw; var g:=get_viewport().get_texture().get_image(); g=g.get_region(Rect2i(g.get_width()/4,g.get_height()/5,g.get_width()/2,g.get_height()/2)); g.resize(64,36); g.convert(Image.FORMAT_RGB8); return g.get_data()
+func diff(a:PackedByteArray,b:PackedByteArray)->float:
+	var s:=0.; for i in a.size(): s+=absf(a[i]-b[i])
+	return s/a.size()
+func warm()->void: # a complete start as on a phone: loading, speed measurement, Play, walking, and the picture must follow all the time
+	var t0:=Time.get_ticks_msec(); while not m.ready_to_play: await get_tree().process_frame
+	print("READY after %.1f s, quality %d, easy %d, sharp %.2f, %.0f ms a picture"%[(Time.get_ticks_msec()-t0)/1000.,m.tier,m.easy,m.sharp,m.bench]); m.hud.start_p.get_meta("play").pressed.emit(); for i in 4: await get_tree().process_frame
+	await shot("w0"); var last:=await snap64(); var q:=""
+	for i in 7:
+		m.set_meta("inp",Vector2(0,1)); m.yaw+=.9; var a:=Time.get_ticks_msec(); while Time.get_ticks_msec()-a<3200: await get_tree().process_frame
+		var now:=await snap64(); var d:=diff(last,now); last=now; q+=" %d/%d/%.2f"%[m.tier,m.easy,m.sharp]; chk("the picture follows him (%.1f)"%d,d>3.); await shot("w%d"%(i+1))
+	print("STEPS",q); done()

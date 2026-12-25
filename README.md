@@ -15,6 +15,9 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 
 ## What you can do
 - Walk, run and jump, drive cars and bikes, and fly every one of them, plus helicopters and jets
+- His son rides along in every car, bike, helicopter and plane
+- A fall from the sky looks like one: he lies on the wind, then rolls or lands on one knee
+- Bullets fly straight and can be seen; cars smoke, burn, explode and stay as burnt wrecks
 - Walk inside homes, shops and towers, with lifts, chairs and stairs
 - Control time, weather, traffic and police from Sheru's phone
 - Hear the animals greet you in Hindi, with footsteps, birds, river and wind

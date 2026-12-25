@@ -57,6 +57,11 @@ func box(p:Vector3,s:Vector3,ry:=0.,tilt:=0.,to:Node=null)->void:
 	var c:=CollisionShape3D.new(); var b:=BoxShape3D.new(); b.size=s; c.shape=b; c.position=p; c.basis=Basis(Vector3.UP,ry)*Basis(Vector3.RIGHT,tilt); (to if to else body).add_child(c)
 # ---------- rooms: every building is hollow, and the furniture is put in the ones near Sheru ----------
 var rooms:=[]; var pools:={}; var here=null; var room_t:=0.; var towers:=[]; var boats:=[]
+func burnt(glass:bool)->Material:
+	var k:="!burnt%d"%int(glass); if mats.has(k): return mats[k]
+	var s:=StandardMaterial3D.new(); s.albedo_color=Color(.018,.017,.016) if glass else Color(.05,.045,.042); s.roughness=1.; s.metallic=0. if glass else .15; s.albedo_texture=noise if not glass else null
+	if not glass: s.albedo_color=Color(.13,.11,.1); s.uv1_triplanar=true; s.uv1_scale=Vector3.ONE*.7
+	mats[k]=s; return s
 func room(kind:String,p:Vector3,ry:float,half:Vector3,mid:=Vector3.ZERO,tw:=-1)->int:
 	rooms.append({"k":kind,"x":Transform3D(Basis(Vector3.UP,ry),p),"h":half,"c":mid,"n":null,"t":tw,"who":null}); return rooms.size()-1
 func gap(r:Dictionary,p:Vector3)->float:
@@ -146,7 +151,14 @@ func scatter(n:String,xf:Array,colors:=[],shadow:=true,vis:=0.)->void:
 		if vis>0: mi.visibility_range_end=vis
 		# straight walls must stay straight: buildings are never simplified, plants only a little
 		mi.lod_bias=2.5 if n in ["tree","bush","palm","lamp"] else 100.
-		add_child(mi)
+		mi.set_meta("kind",n); add_child(mi); pieces.append(mi)
+# how far away small things are still drawn, for the three picture qualities; far plants are also made of fewer pieces
+var pieces:=[]
+const FAR:={"bush":[190.,240.,0.],"lamp":[260.,340.,420.],"palm":[360.,480.,0.]}
+func detail(t:int)->void:
+	for q in pieces:
+		var k:String=q.get_meta("kind"); if FAR.has(k): q.visibility_range_end=FAR[k][t]
+		if k in ["tree","bush","palm","lamp"]: q.lod_bias=[.9,1.5,2.5][t]
 func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,mt:Material)->void:
 	var st:=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var nn:=(c-a).cross(b-a).normalized()
 	for v in [a,b,c,a,c,d]: st.set_normal(nn); st.set_uv(Vector2(v.x,v.z)); st.add_vertex(v)
@@ -293,7 +305,7 @@ func tick(dt:float,cam:Vector3)->void:
 	if weather=="storm" and randf()<dt*.16: flash=1.; m.sfx("thunder",-4)
 	pass
 	# sun, sky and shadows are touched only while time or weather really changes, then they stand still
-	var now:={"h":snappedf(hour,.002),"d":snappedf(dk,.004),"c":snappedf(cl,.004),"w":snappedf(wet,.01),"s":snappedf(snow,.01),"f":flash,"g":snappedf(fogd,.0001),"l":lights_on}
+	var now:={"h":snappedf(hour,.008),"d":snappedf(dk,.004),"c":snappedf(cl,.004),"w":snappedf(wet,.01),"s":snappedf(snow,.01),"f":flash,"g":snappedf(fogd,.0001),"l":lights_on}
 	fill.global_position=cam if not ins else m.focus+Vector3(0,2.6,0); inside=lerpf(inside,1. if ins else 0.,1.-exp(-dt*5.)); fill.light_energy=maxf(night*.55,inside*1.15)
 	if now==sky_was: return
 	sky_was=now

@@ -32,7 +32,8 @@ func touch_ui()->void:
 	tl=Control.new(); tl.set_anchors_preset(Control.PRESET_FULL_RECT); tl.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(tl); tl.visible=false
 	for q in [["fire","fire",-150,-150,118],["up","jump",-290,-118,92],["dn","run",-268,-232,84],["use","car",-142,-282,92],["fly","fly",-262,-338,84],["gun","gun",-120,-396,78],["talk","talk",-212,-440,70]]:
 		var r:=Rbtn.new(); r.h=self; r.id=q[0]; r.icon=q[1]; r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); r.offset_left=q[2]; r.offset_top=q[3]; r.offset_right=q[2]+q[4]; r.offset_bottom=q[3]+q[4]; r.mouse_filter=Control.MOUSE_FILTER_IGNORE; tl.add_child(r); tb[q[0]]=r
-func set_touch(on:bool)->void: tl.visible=on and m.started
+func set_touch(on:bool)->void:
+	stk_was=[Vector2(9,9),-9]; tl.visible=on and m.started
 var wants:=false
 # Play only starts a city that is ready. Pressed too early, it is remembered and the game starts by itself
 func press_play()->void:
@@ -70,7 +71,7 @@ func press(k:String,on:bool)->void:
 	elif on: held.erase(k); pressed_at[k]=Engine.get_physics_frames(); Input.action_press(k)
 	elif Engine.get_physics_frames()<=pressed_at.get(k,-9)+1: held[k]=true
 	else: Input.action_release(k)
-var held:={}; var pressed_at:={}; var fire_tap:=false
+var stk_was:=[Vector2(9,9),-9]; var held:={}; var pressed_at:={}; var fire_tap:=false
 func _physics_process(_dt:float)->void:
 	for k in held.keys(): if Engine.get_physics_frames()>pressed_at[k]+1: held.erase(k); Input.action_release(k)
 func vehicle(v)->void:
@@ -98,8 +99,8 @@ func _process(dt:float)->void:
 	if m.zone!="" and not m.veh: h={"auction":"join the auction","chai":"drink chai","throne":"sit on the throne","lift":"take the lift","sit":"sit down"}[m.zone]; h=h.capitalize().left(1)+h.substr(1) if m.touch else "E: "+h
 	elif m.veh and not m.touch: h="Space up, Shift down, F land, E jump out" if m.veh.flying else "F: fly   E: get out   H: horn   Space/Shift: up/brake"
 	elif near and not m.touch: h="E: get in"
-	hint.text=h if not phone_open else ""; ov_t-=dt; stk.queue_redraw()
-	if ov_t<=0.: ov_t=.045; ov.queue_redraw()
+	hint.text=h if not phone_open else ""; ov_t-=dt; if stick!=stk_was[0] or sid!=stk_was[1]: stk_was=[stick,sid]; stk.queue_redraw()
+	if ov_t<=0.: ov_t=.066; ov.queue_redraw()
 class Rbtn extends Control:
 	var h; var id:=""; var on:=false; var icon:=""; var ink:=Color.WHITE; var o:=Vector2.ZERO; var k:=1.
 	func show_icon(n:String)->void:
@@ -240,7 +241,7 @@ func page(n:String)->void:
 		"bank": body.add_child(lab("$%.3f trillion"%m.money,40,G,true)); body.add_child(lab("10x richer than the second richest.",18)); grid([["Ask the bank for more",func(): m.money+=99; m.sfx("coin"); page("bank"),true],["Buy the bank",func(): m.money+=999; m.sfx("win"); toast("The bank now belongs to Sheru Bhai"); page("bank")]],1,72)
 		"police": body.add_child(lab("Wanted level: %d"%m.stars,28,CR,true)); body.add_child(lab("Officers knocked out: %d"%m.kills,18)); grid([["Close my case",func(): m.clear_wanted(); toast("Case closed"); page("police"),true],["Call the police for fun",func(): toggle_phone(); m.crime(6,m.focus)]],1,72)
 		"set":
-			body.add_child(lab("Clearest looks best. Smooth is for older phones.",18)); var a:=[]; var i:=0; for q in ["Smooth","Clear","Clearest"]: var k:=i; a.append([q,func(): fixed_quality=true; m.sharp=1.; m.set_tier(k); page("set"),m.tier==k]); i+=1
+			body.add_child(lab("Clearest looks best. Smooth is for older phones.",18)); var a:=[]; var i:=0; for q in ["Smooth","Clear","Clearest"]: var k:=i; a.append([q,func(): fixed_quality=true; m.sharp=1.; m.easy=0; m.set_tier(k); page("set"),m.tier==k]); i+=1
 			grid(a,1,72)
 func flip_music()->void:
 	m.flip_song(); page("music")

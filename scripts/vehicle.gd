@@ -16,9 +16,18 @@ func seat(pl:Node3D,ch:Chara)->void:
 		var q:Vector3=Vector3(sd*s[3].x,s[3].y,s[3].z) if bike else s[0]+Vector3(sd*.15,.4,.4)*k
 		ch.ik["handL" if sd>0 else "handR"]=(q-root)/k
 		if bike: ch.ik["footL" if sd>0 else "footR"]=Vector3(sd*s[4].x,s[4].y,s[4].z)-root
+# the seat next to him; on a bike and in a one-man cockpit, the place behind him
+func seat_son(x:Node3D,ch:Chara,k_:float)->void:
+	var s:Array=SEAT[id]; var bike:=kind=="bike"; var root:Vector3=SON.get(id,Vector3(-s[0].x,s[0].y+.1,s[0].z)); var at:=root-Vector3(0,ch.hipy,0); ch.spd=0.; ch.pose="ride" if bike else "drive"; ch.lean=.16 if bike else -.06
+	for sd in [1.,-1.]:
+		ch.ik["handL" if sd>0 else "handR"]=(root+(Vector3(sd*.2,.22,.36) if bike else Vector3(sd*.13,.13,.3)))-at
+		if bike: ch.ik["footL" if sd>0 else "footR"]=root+Vector3(sd*.25,-.38,.16)-at
+	var to_:=vis.global_transform.orthonormalized()*Transform3D(Basis(),at)
+	x.global_transform=to_ if k_>=1. else Transform3D(x.global_basis.orthonormalized().slerp(to_.basis,k_),x.global_position.lerp(to_.origin,k_)+Vector3(0,sin(k_*PI)*.35,0))
+const SON:={"cruiser":Vector3(0,1.1,-.6),"sportbike":Vector3(0,1.16,-.62),"heli":Vector3(.47,1.36,.98),"jet":Vector3(.4,1.6,6.42),"fighter":Vector3(0,1.98,2.3),"plane":Vector3(0,1.66,-.05)}
 func clear_glass()->void:
 	for g in glass: g[0].set_surface_override_material(g[1],m.world.clear_glass())
-var m; var id:=""; var kind:=""; var hs:Vector3; var vis:Node3D; var wheels:=[]; var rot:=[]; var speed:=0.; var flying:=false; var driver:=false; var hp:=3; var ai:=""; var steer:=0.; var vy:=0.; var roll:=0.; var pit:=0.; var col:=Color.WHITE; var spin:=0.; var knock:=Vector3.ZERO; var wr:=.4; var glow:Node3D; var idle:=0.; var tar:Vector3; var nodeA:Vector2i; var nodeB:Vector2i; var state:=0; var cops:=0; var blink:=0.; var strobe:=[]; var pm:ShaderMaterial
+var m; var id:=""; var kind:=""; var hs:Vector3; var vis:Node3D; var wheels:=[]; var rot:=[]; var speed:=0.; var flying:=false; var driver:=false; var hp:=6; var wreck:=false; var burn:=-1.; var fire; var smoke; var bits:=[]; var gone:=0.; var ai:=""; var steer:=0.; var vy:=0.; var roll:=0.; var pit:=0.; var col:=Color.WHITE; var spin:=0.; var knock:=Vector3.ZERO; var wr:=.4; var glow:Node3D; var idle:=0.; var tar:Vector3; var look_t:=randi()%5; var near:=[]; var nodeA:Vector2i; var nodeB:Vector2i; var state:=0; var cops:=0; var blink:=0.; var strobe:=[]; var pm:ShaderMaterial
 func setup(mm,n:String,c:=Color("f4f0e6"),gold:=false)->Vehicle:
 	m=mm; id=n; kind=D[n][1]; hs=D[n][2]; col=c; collision_layer=4; collision_mask=1|4; motion_mode=MOTION_MODE_GROUNDED; floor_snap_length=.3; safe_margin=.02
 	vis=Node3D.new(); add_child(vis); var s:Node3D=m.world.scene("v_"+n); vis.add_child(s)
@@ -29,8 +38,8 @@ func setup(mm,n:String,c:=Color("f4f0e6"),gold:=false)->Vehicle:
 			var mt=q.mesh.surface_get_material(i)
 			if mt and mt.resource_name=="fused": q.set_surface_override_material(i,pm)
 			if mt and mt.resource_name=="glass": glass.append([q,i])
-		q.visibility_range_end=260.
-		if q.name.begins_with("wheel"): q.visibility_range_end=110.; q.cast_shadow=0; wheels.append(q); wr=q.position.y
+		q.visibility_range_end=[170.,220.,260.][m.tier]
+		if q.name.begins_with("wheel"): q.visibility_range_end=[75.,95.,110.][m.tier]; q.cast_shadow=0; wheels.append(q); wr=q.position.y
 		elif q.name.contains("rotor") or q.name.begins_with("prop"): rot.append(q)
 	var cs:=CollisionShape3D.new(); var b:=BoxShape3D.new(); b.size=Vector3(hs.x*2,hs.y*2-.04,hs.z*2); cs.shape=b; cs.position.y=hs.y; add_child(cs)
 	# golden thrusters that open in flying mode
@@ -71,14 +80,54 @@ func drive(dt:float,inp:Vector2,up:bool,down:bool)->void:
 		var o=get_slide_collision(i).get_collider()
 		if o is Vehicle and absf(speed)>9.: o.bump(f*speed*.7)
 func bump(v:Vector3)->void:
-	if driver: return
+	if driver or wreck: return
 	ai=""; knock=v+Vector3(0,absf(v.length())*.16,0); spin=randf_range(-3,3)
 func hit(n:int)->void:
-	if driver: return
-	hp-=n; m.crime(1,global_position)
-	if hp<=0: explode()
+	if driver or wreck: return
+	m.crime(1,global_position); hurt(n)
+# the more it is hit, the worse it looks: smoke, then flames, then the explosion
+func hurt(n:int)->void:
+	if driver or wreck: return
+	hp-=n; pit+=randf_range(-.02,.02); roll+=randf_range(-.04,.04)
+	if hp<=3 and not smoke: smoke=m.fx.burner("trail",vis,front())
+	if hp<=0 and burn<0.: burn=.55; fire=m.fx.burner("flame",vis,front()); m.sfx("whoosh",-6,.7)
+func front()->Vector3: return Vector3(0,hs.y*1.35,hs.z*.62) if kind=="car" else Vector3(0,hs.y*1.1,0)
 func explode()->void:
-	m.boom(global_position+Vector3.UP); m.vehicles.erase(self); queue_free()
+	if wreck or driver: return
+	wreck=true; burn=-1.; ai=""; flying=false; speed=0.; m.vehicles.erase(self); m.boom(global_position+Vector3.UP,self)
+	# it does not vanish: it is thrown up, comes down as a burnt wreck and goes on burning
+	for q in vis.find_children("*","MeshInstance3D",true,false):
+		if q.get_parent()==glow or q is CPUParticles3D: continue
+		for i in q.mesh.get_surface_count(): var mt=q.mesh.surface_get_material(i); q.set_surface_override_material(i,m.world.burnt(mt!=null and mt.resource_name.contains("glass")))
+	glow.visible=false; knock=Vector3(randf_range(-2.5,2.5),10.5 if kind=="car" else 12.5,randf_range(-2.5,2.5)); spin=randf_range(1.2,2.4)*(1 if randf()<.5 else -1); tum=Vector2(randf_range(-.5,.5),randf_range(-.5,.5)); gone=0.
+	if not fire: fire=m.fx.burner("flame",vis,front())
+	fire.position=Vector3(0,hs.y*1.8,hs.z*.12); fire.scale=Vector3(1.6,1.,2.2)
+	if not smoke: smoke=m.fx.burner("trail",vis,front())
+	for q in wheels.slice(0,3 if kind=="car" else 1): # wheels fly off
+		var g:Transform3D=q.global_transform; q.reparent(m,true); q.global_transform=g; q.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; bits.append([q,(g.origin-global_position).normalized()*randf_range(5,9)+Vector3(0,randf_range(6,11),0),randf_range(6,14)])
+	wheels=wheels.slice(3 if kind=="car" else 1)
+var tum:=Vector2.ZERO; var air:=true
+func wrecked(dt:float)->void:
+	gone+=dt
+	if knock!=Vector3.ZERO:
+		knock.y-=24.*dt; velocity=knock; rotate_y(spin*dt*(1. if air else 0.)); move_and_slide()
+		if air: pit+=tum.x*dt; roll+=tum.y*dt
+		if is_on_floor() and knock.y<0.:
+			if air and knock.y<-3.: air=false; m.sfx("crash",-3,.85); m.fx.puffs("dust",12,global_position+Vector3(0,.2,0),.8,.8)
+			knock.y=0.; knock.x*=1-dt*6.; knock.z*=1-dt*6.; if knock.length()<.4 or gone>6.: knock=Vector3.ZERO
+	if not air: pit=lerpf(pit,0.,dt*8.); roll=lerpf(roll,.06,dt*8.)
+	vis.rotation=Vector3(pit,0,roll)
+	for b in bits:
+		var q:Node3D=b[0]; if b[1]==Vector3.ZERO: continue
+		b[1].y-=20.*dt; q.global_position+=b[1]*dt; q.rotate(Vector3(b[1].z,.01,-b[1].x).normalized(),b[2]*dt)
+		if q.global_position.y<wr and b[1].y<0.: q.global_position.y=wr; b[1]*=Vector3(.6,-.4,.6); b[2]*=.5; if b[1].length()<.9: b[1]=Vector3.ZERO
+	if gone>9. and fire: m.fx.quench(fire); fire=null
+	if gone>15. and smoke: m.fx.quench(smoke); smoke=null
+	if gone>40. or gone>18. and (m.cam.is_position_behind(global_position) or global_position.distance_to(m.focus)>120.): scrap()
+func scrap()->void:
+	for q in [fire,smoke]: if q: m.fx.quench(q)
+	for b in bits: b[0].queue_free()
+	bits=[]; fire=null; smoke=null; m.vehicles.erase(self); queue_free()
 func look(dt:float)->void:
 	vis.rotation=Vector3(pit,0,roll*(1. if flying or kind=="bike" else 1.)); 
 	for w in wheels: w.rotate_object_local(Vector3.RIGHT,speed*dt/wr)
@@ -87,6 +136,8 @@ func look(dt:float)->void:
 	glow.visible=flying
 	if flying: glow.scale=Vector3.ONE*(1.+sin(Time.get_ticks_msec()*.05)*.12)
 func _physics_process(dt:float)->void:
+	if wreck: wrecked(dt); return
+	if burn>0.: burn-=dt; if burn<=0.: explode(); return
 	if driver: look(dt); return
 	var far:=global_position.distance_squared_to(m.focus)
 	if knock.length()>.6:
