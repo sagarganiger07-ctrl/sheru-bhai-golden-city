@@ -18,7 +18,8 @@ func arm(side:float,up:Vector3,fo:Vector3)->Array:
 # sway: hips from side to side, swing: arms, bounce: up and down, stride: length of a step, lift: height of the foot, wide: feet apart, chin: head held up
 const STYLE:={"":[1.,1.,1.,1.,1.,1.,0.],"sheru":[1.25,1.1,.8,1.04,.9,1.,-.07],"cub":[1.1,1.35,1.5,1.,1.3,1.,-.07],"elephant":[1.7,.7,.7,.92,.7,1.35,0.],"pol_elephant":[1.6,.7,.7,.92,.7,1.35,0.],"rhino":[1.5,.75,.8,.94,.7,1.3,.05],"pol_rhino":[1.4,.8,.8,.95,.75,1.25,.04],"hippo":[1.8,.7,.8,.9,.65,1.35,0.],"bear":[1.7,.8,.9,.95,.75,1.3,.04],"pol_bear":[1.5,.8,.8,.95,.75,1.25,.03],"bull":[1.3,.9,.9,1.,.8,1.25,.06],"rabbit":[.7,1.2,2.4,.9,1.8,.8,-.04],"rooster":[1.,.4,1.,.88,1.9,.8,-.1],"peacock":[1.3,.6,.7,.92,1.4,.6,-.14],"cat":[1.5,.8,.7,1.06,.9,.35,-.05],"leopard":[1.4,1.,.7,1.08,.9,.5,0.],"lioness":[1.7,.75,.7,.9,.8,.4,-.05],"snake_lady":[1.9,.7,.6,.9,.7,.35,-.06],"elder":[.7,.45,.5,.72,.5,.9,.12],"giraffe":[.9,.9,1.2,1.12,1.1,.9,-.06],"monkey":[1.6,1.6,1.6,.92,1.3,1.3,.05],"cobra":[2.1,.5,.4,.92,.6,.4,-.08],"snake_man":[1.8,.6,.5,.95,.7,.5,-.04],"wolf":[1.,1.1,.9,1.05,.9,.8,.08],"pol_wolf":[1.,1.1,.9,1.05,.9,.8,.05]}
 var st_:Array=STYLE[""]; var skirt:=false; var stepped:=false; var mdir:=Vector2(0,1); var lw:=0.; var half:=false; var speaking:=0.; var ank:=Vector3.ZERO
-func stride()->float: return lerpf(1.02,1.34,clampf(spd/2.2,0.,1.))*sc*st_[3] if spd<2.2 else lerpf(1.34,3.7,clampf((spd-2.2)/7.3,0.,1.))*lerpf(sc,1.,.0)*lerpf(st_[3],1.,.5)
+func stride()->float: # in a saree the steps are shorter and quicker
+	return (1. if not skirt else lerpf(1.,.6,clampf((spd-2.2)/3.,0.,1.)))*(lerpf(1.02,1.34,clampf(spd/2.2,0.,1.))*sc*st_[3] if spd<2.2 else lerpf(1.34,3.7,clampf((spd-2.2)/7.3,0.,1.))*lerpf(sc,1.,.0)*lerpf(st_[3],1.,.5))
 func gait(dt:float)->void:
 	speaking-=dt; if spd<=.2: return
 	var was:=half; ph=fposmod(ph+dt*TAU*spd/stride(),TAU); half=ph>PI
@@ -33,7 +34,7 @@ func animate(dt:float)->void:
 	var br:=sin(t*1.7)*.018; var run:=clampf((spd-2.2)/4.,0,1); var amp:=clampf(spd/1.3,0,1); var s:=sin(ph); var c:=cos(ph); var walk:=1.-run; var A:=0.; var on:=0.; var lift:=0.
 	T.tail=e(-.15+sin(t*2.1)*.08,sin(t*1.6)*.3+c*.28*amp); T.head=e(br,sin(t*.6)*.16*(1-amp),0); T.spine=e(br,0,0)
 	if amp>.02:
-		on=lerpf(.61,.34,run); A=stride()*on*.5; lift=lerpf(.085,.34,run)*sc*st_[4]*(.35 if skirt else 1.); A*=1. if not skirt else lerpf(1.,.6,run)
+		on=lerpf(.61,.34,run); A=stride()*on*.5; lift=lerpf(.085,.34,run)*sc*st_[4]*(.35 if skirt else 1.);
 		# the hips turn with the leading leg and lean over the leg that carries the weight; the chest turns the other way, the head stays quiet
 		var hy:float=c*lerpf(.1,.16,run)*st_[0]; var hz:float=s*.045*st_[0]*amp*lerpf(1.,.6,run); var lean_:=lerpf(.03,.2,run)
 		T.hips=e(lean_*.35,-hy*amp,hz); T.spine=e(br+lean_*.65,(hy+c*lerpf(.12,.2,run)*st_[1])*amp,-hz*1.5); T.head=e(br+st_[6]*amp-lean_*.8+absf(s)*.03,-c*lerpf(.1,.17,run)*st_[1]*amp,hz*.6)

@@ -25,7 +25,7 @@ h1{margin:0 0 12px;font-size:clamp(28px,6vw,52px);line-height:1.05;color:#f0b73e
 <script>{
 const AC=window.AudioContext,snd=[];if(AC)window.AudioContext=class extends AC{constructor(...a){super(...a);snd.push(this)}};
 const hush=()=>snd.forEach(a=>document.hidden?a.suspend():a.resume());document.addEventListener('visibilitychange',hush);addEventListener('pagehide',()=>snd.forEach(a=>a.suspend()));addEventListener('pageshow',hush);
-const $=i=>document.getElementById(i),total=38228169,real=window.fetch.bind(window),part={"game.wasm":["engine.bin","application/wasm"],"game.pck":["city.bin","application/octet-stream"]};let got=0;
+const $=i=>document.getElementById(i),total=38228376,real=window.fetch.bind(window),part={"game.wasm":["engine.bin","application/wasm"],"game.pck":["city.bin","application/octet-stream"]};let got=0;
 const fail=t=>{$('msg').textContent=t;$('load').classList.remove('done')};
 // the two big files travel compressed and are unpacked here while they arrive
 window.fetch=async(u,o)=>{const k=String(u&&u.url||u).split('?')[0].split('/').pop(),p=part[k];if(!p)return real(u,o);
@@ -39,7 +39,7 @@ if(matchMedia('(pointer:coarse)').matches)c.addEventListener('pointerup',()=>{co
 const gl=document.createElement('canvas').getContext('webgl2');
 if(!gl)fail('This browser has no WebGL 2, which the game needs. Please open the link in the latest Chrome.');
 else if(!window.DecompressionStream)fail('This browser is too old for the game. Please update Chrome and open the link again.');
-else{const e=new Engine({args:[],canvas:c,canvasResizePolicy:2,ensureCrossOriginIsolationHeaders:false,executable:'game',mainPack:'game.pck',experimentalVK:false,focusCanvas:true,gdextensionLibs:[],fileSizes:{'game.wasm':38034280,'game.pck':29495128},serviceWorker:''});
+else{const e=new Engine({args:[],canvas:c,canvasResizePolicy:2,ensureCrossOriginIsolationHeaders:false,executable:'game',mainPack:'game.pck',experimentalVK:false,focusCanvas:true,gdextensionLibs:[],fileSizes:{'game.wasm':38034280,'game.pck':29495656},serviceWorker:''});
  const open=()=>{$('load').classList.add('done');document.body.classList.add('ready')};window.gameReady=open;
  e.startGame().then(()=>{$('fill').style.width='97%';$('msg').textContent='Getting every car and character ready, so nothing freezes later...';setTimeout(open,90000)}).catch(x=>{console.error(x);fail('The game could not start: '+(x&&x.message||x)+'. Close other tabs and reload.')})}
 }</script></body></html>

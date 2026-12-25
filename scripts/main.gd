@@ -39,11 +39,13 @@ func _ready()->void:
 	touch=DisplayServer.is_touchscreen_available() and (OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"))
 	fleet(); family(); hud=load("res://scripts/hud.gd").new(); add_child(hud); hud.build(self)
 	set_tier(1 if touch else 2); hud.set_touch(touch); focus=pl.position; world.tick(.1,Vector3.ZERO); drawn=focus; place_cam(1.)
-	if not OS.has_feature("web") and test=="": # the app has its own loading picture; on the web the page shows it
+	if test=="": # the loading picture stays until the city is ready, also when a slow phone needs longer than the web page waits
 		cover=CanvasLayer.new(); cover.layer=50; add_child(cover); var pic:=TextureRect.new(); pic.texture=load("res://poster.jpg"); pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.expand_mode=1; pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; cover.add_child(pic)
 		var wt:Label=hud.shad(hud.lab("Waking up Golden City...",30,Color("ffd977"),true)); wt.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); wt.offset_left=48; wt.offset_top=-86; cover.add_child(wt)
 	get_window().size_changed.connect(func(): set_tier(tier)); warm()
 	if test!="": var t=load("res://tests/auto.gd").new(); t.m=self; add_child(t)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("flow="): var f=load("res://tests/flow.gd").new(); f.m=self; f.how=a.substr(5); add_child(f)
+	if OS.get_cmdline_user_args().has("pose"): var f=load("res://tests/posecam.gd").new(); f.m=self; add_child(f)
 func player_of(p:String,lp:bool)->AudioStreamPlayer:
 	var a:=AudioStreamPlayer.new(); var s=load(p)
 	if lp:
@@ -99,7 +101,8 @@ func set_tier(t:int)->void:
 # and doing that in the middle of the game is a freeze.
 var ready_to_play:=false; var slow:=0.; var drawn:=Vector3.ZERO; var seated:=false; var arm_len:=4.6
 func warm()->void:
-	if test!="" and test!="warm": ready_to_play=true; return
+	if test!="" and test!="warm": ready_to_play=true; hud.can_play(); return
+	var began:=Time.get_ticks_msec() # a slow phone skips what is left after this long, and meets it during play instead
 	var st:=Node3D.new(); st.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(st); var at:=Vector3(0,300,0); st.position=at; var L:=[]
 	for n in CIV+POL+["lioness","elder","cub"]: L.append([n,1.4])
 	for n in Vehicle.D: L.append(["v_"+n,7.])
@@ -109,10 +112,9 @@ func warm()->void:
 	for q in [world.rain,world.snowp,world.goldp]: q.emitting=true
 	var kinds:={}
 	for r in world.rooms: if not kinds.has(r.k): kinds[r.k]=r; L.append(["w_in_"+r.k,24.])
-	for k in kinds: world.furnish(kinds[k]); await get_tree().process_frame; world.clear_room(kinds[k])
-	var began:=Time.get_ticks_msec()
+	for k in kinds: if Time.get_ticks_msec()-began<12000: world.furnish(kinds[k]); await get_tree().process_frame; world.clear_room(kinds[k])
 	for i in range(0,L.size(),2):
-		if Time.get_ticks_msec()-began>25000: break
+		if Time.get_ticks_msec()-began>24000: break
 		for k in 2:
 			if i+k<L.size(): var x:Node3D=world.scene(L[i+k][0]); st.add_child(x); x.position=Vector3((k*2-1)*2.2,0,-L[i+k][1])
 		if i%8==0: tracer(at+Vector3(-1,0,0),at+Vector3(1,0,0),Color.WHITE); burst(at,Color(1,.6,.2,.8),6,2.,.1,.3); var f:=MeshInstance3D.new(); f.mesh=BoxMesh.new(); f.material_override=flame; st.add_child(f); var cg:=MeshInstance3D.new(); cg.mesh=f.mesh; cg.material_override=world.clear_glass(); cg.position.x=1.5; st.add_child(cg)
@@ -123,13 +125,15 @@ func warm()->void:
 	for q in S.values()+V.values()+[music.stream,engine.stream,siren.stream,rainp.stream]+["rotor","jetloop"].map(func(x): keep.append(load("res://audio/%s.wav"%x)); return keep[-1])+["voice1","voice2","son","hook"].map(func(x): keep.append(load("res://audio/%s.mp3"%x)); return keep[-1]):
 		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(q): AudioServer.register_stream_as_sample(q); await get_tree().process_frame
 	# look round the real city once, then time it and choose the quality this phone can hold
-	for i in 8: cam.position=Vector3(0,6,90); cam.basis=Basis(Vector3.UP,i*TAU/8.); await get_tree().process_frame
-	if not hud.fixed_quality:
+	for i in 8: if Time.get_ticks_msec()-began<30000 and not started: cam.position=Vector3(0,6,90); cam.basis=Basis(Vector3.UP,i*TAU/8.); await get_tree().process_frame
+	if not hud.fixed_quality and not started:
 		for t in range(2,-1,-1):
-			set_tier(t); cam.basis=Basis(Vector3.UP,PI); for i in 6: await get_tree().process_frame
-			var a:=Time.get_ticks_usec(); for i in 24: await get_tree().process_frame
-			bench=(Time.get_ticks_usec()-a)/24000.; if bench<21.: break
-	warming=false; ready_to_play=true
+			if started: break
+			set_tier(t); cam.position=Vector3(0,6,90); cam.basis=Basis(Vector3.UP,PI); for i in 4: await get_tree().process_frame
+			var a:=Time.get_ticks_usec(); var n:=0
+			while n<24 and not started and (n<4 or Time.get_ticks_usec()-a<1000000): await get_tree().process_frame; n+=1
+			bench=(Time.get_ticks_usec()-a)/(maxi(n,1)*1000.); if bench<21.: break
+	warming=false; ready_to_play=true; drawn=pl.global_position; place_cam(1.); hud.can_play()
 	if cover: cover.queue_free(); cover=null
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.gameReady&&window.gameReady()")
 var cover:CanvasLayer; var back_t:=-9999
@@ -394,7 +398,7 @@ func _physics_process(dt:float)->void:
 	if wetnow and not rainp.playing: rainp.play()
 	if not wetnow and rainp.playing: rainp.stop()
 func _process(dt:float)->void:
-	if warming: return
+	if warming and not started: return # once he plays, the camera is his and nobody else's
 	# the camera follows the smooth, in-between position on every drawn frame
 	drawn=(veh if veh else pl).get_global_transform_interpolated().origin; place_cam(dt); perf(dt)
 func shows(dt:float)->void:
@@ -444,7 +448,7 @@ func place_cam(dt:float)->void:
 		if hud.ph.visible: t+=B.x*.75; L=minf(L,2.5) # he stands beside the phone screen
 		elif gun_i>=0 or aim: t+=B.x*.62; L=minf(L,1.7 if aim and gun_i==3 else (2.4 if aim else 3.6))
 		else: t+=B.x*.25
-	var e:=t+B.z*L; var rq:=PhysicsRayQueryParameters3D.create(t,e,1); var h:=get_world_3d().direct_space_state.intersect_ray(rq); 
+	var e:=t+B.z*L; var rq:=PhysicsRayQueryParameters3D.create(t,e,1); var sp:=get_world_3d().direct_space_state; var h:Dictionary=sp.intersect_ray(rq) if sp else {}
 	# a wall pulls the camera in at once, and it slides back out gently
 	var want:=L if not h else maxf(.6,t.distance_to(h.position)-.45); arm_len=want if want<arm_len else lerpf(arm_len,want,1-exp(-dt*7.)); e=t+B.z*arm_len
 	e.y=maxf(e.y,.25 if not world.on_water(e) else -.45); shake=maxf(0,shake-dt*1.6); cam.global_position=e; cam.global_basis=B; cam.h_offset=randf_range(-1,1)*shake*.35; cam.v_offset=randf_range(-1,1)*shake*.35; var fv:=66.+(clampf(absf(veh.speed)*.14,0,16) if veh else 0.)-(22. if aim and gun_i==3 else 0.); cam.fov=lerpf(cam.fov,fv,1-exp(-dt*5.))

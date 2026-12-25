@@ -25,7 +25,7 @@ func start_ui()->void:
 	start_p=Control.new(); start_p.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(start_p); var g:=TextureRect.new(); var gt:=GradientTexture2D.new(); var gr:=Gradient.new(); gr.set_color(0,Color(.07,.03,.01,.86)); gr.set_color(1,Color(.07,.03,.01,0)); gt.gradient=gr; gt.fill_to=Vector2(.62,0); g.texture=gt; g.set_anchors_preset(Control.PRESET_FULL_RECT); g.stretch_mode=TextureRect.STRETCH_SCALE; g.expand_mode=1; start_p.add_child(g)
 	var v:=VBoxContainer.new(); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.offset_left=64; v.grow_vertical=2; v.add_theme_constant_override("separation",0); start_p.add_child(v)
 	var a:=lab("Sheru Bhai's",58,CR,true); a.add_theme_constant_override("line_spacing",-20); v.add_child(a); var b:=lab("Golden City",92,G,true); v.add_child(b); var c:=lab("Every car flies. Everyone salutes.\nThe weather asks for your permission.",22,Color("ead9b8")); v.add_child(c); var s:=Control.new(); s.custom_minimum_size.y=22; v.add_child(s)
-	var p:=btn("Play",func(): start_p.queue_free(); ov.visible=true; tl.visible=m.touch; m.start(),34,true); p.custom_minimum_size=Vector2(240,76); p.size_flags_horizontal=0; v.add_child(p); start_p.set_meta("play",p)
+	var p:=btn("Loading...",press_play,34,true); p.custom_minimum_size=Vector2(240,76); p.size_flags_horizontal=0; v.add_child(p); start_p.set_meta("play",p)
 	var k:=lab("WASD move, mouse look, E enter, F fly, P phone, Q guns, M song" if not m.touch else "Left thumb moves, right side looks around",17,Color("c9b48c")); s=Control.new(); s.custom_minimum_size.y=10; v.add_child(s); v.add_child(k); k.set_meta("k",1)
 # ---------- touch ----------
 func touch_ui()->void:
@@ -33,6 +33,15 @@ func touch_ui()->void:
 	for q in [["fire","fire",-150,-150,118],["up","jump",-290,-118,92],["dn","run",-268,-232,84],["use","car",-142,-282,92],["fly","fly",-262,-338,84],["gun","gun",-120,-396,78],["talk","talk",-212,-440,70]]:
 		var r:=Rbtn.new(); r.h=self; r.id=q[0]; r.icon=q[1]; r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); r.offset_left=q[2]; r.offset_top=q[3]; r.offset_right=q[2]+q[4]; r.offset_bottom=q[3]+q[4]; r.mouse_filter=Control.MOUSE_FILTER_IGNORE; tl.add_child(r); tb[q[0]]=r
 func set_touch(on:bool)->void: tl.visible=on and m.started
+var wants:=false
+# Play only starts a city that is ready. Pressed too early, it is remembered and the game starts by itself
+func press_play()->void:
+	if not m.ready_to_play: wants=true; start_p.get_meta("play").text="Starting..."; return
+	if m.started: return
+	start_p.queue_free(); ov.visible=true; tl.visible=m.touch; m.start()
+func can_play()->void:
+	start_p.get_meta("play").text="Play"
+	if wants: press_play()
 func _input(e:InputEvent)->void:
 	if not m or not m.started: return
 	if e is InputEventScreenTouch:
