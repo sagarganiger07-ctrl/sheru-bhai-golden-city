@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sheru Bhai's Golden City</title>
+<meta name="claude:search" content="Sheru Bhai's Golden City is a 3D open-world city game for phone and laptop browsers. You play a white lion boss in a white suit: walk, drive and fly every car, bike, helicopter and jet, use golden guns, get chased by animal police, bid at an auction, race through sky rings and change the time and weather from a phone. Sunny gold and white city with a river all round it.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#20130a;color:#fff3d9;font:500 17px/1.4 "Trebuchet MS",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#load{position:fixed;inset:0;background:#20130a url(poster.jpg) 62% 30%/cover;display:flex;align-items:flex-end;transition:opacity .5s}
+#load.done{opacity:0;pointer-events:none}
+#load>div{padding:90px 24px 30px;width:100%;background:linear-gradient(transparent,#20130ae6 60%)}
+h1{margin:0 0 12px;font-size:clamp(28px,6vw,52px);line-height:1.05;color:#f0b73e;max-width:12ch}
+#bar{height:12px;max-width:520px;border-radius:9px;background:#fff3d933;overflow:hidden}#fill{height:100%;width:2%;background:#f0b73e;border-radius:9px}
+#msg{margin:10px 0 0;max-width:60ch}
+#turn{position:fixed;inset:0;background:#20130a;display:none;place-content:center;text-align:center;padding:24px;font-size:22px}
+#turn i{display:block;width:92px;height:52px;border:5px solid #f0b73e;border-radius:12px;margin:0 auto 22px;animation:t 2.2s infinite}
+@keyframes t{0%,25%{transform:rotate(90deg)}60%,100%{transform:none}}
+@media(orientation:portrait) and (pointer:coarse){.ready #turn{display:grid}}
+@media(prefers-reduced-motion:reduce){#turn i{animation:none}}
+</style></head><body>
+<canvas id="canvas" tabindex="0">Your browser can't show this game.</canvas>
+<div id="load"><div><h1>Sheru Bhai's Golden City</h1><div id="bar"><div id="fill"></div></div><p id="msg">Opening the gates...</p></div></div>
+<div id="turn"><div><i></i>Turn your phone sideways to play</div></div>
+<script src="engine.js"></script>
+<script>{
+const AC=window.AudioContext,snd=[];if(AC)window.AudioContext=class extends AC{constructor(...a){super(...a);snd.push(this)}};
+const hush=()=>snd.forEach(a=>document.hidden?a.suspend():a.resume());document.addEventListener('visibilitychange',hush);addEventListener('pagehide',()=>snd.forEach(a=>a.suspend()));addEventListener('pageshow',hush);
+const $=i=>document.getElementById(i),total=38228169,real=window.fetch.bind(window),part={"game.wasm":["engine.bin","application/wasm"],"game.pck":["city.bin","application/octet-stream"]};let got=0;
+const fail=t=>{$('msg').textContent=t;$('load').classList.remove('done')};
+// the two big files travel compressed and are unpacked here while they arrive
+window.fetch=async(u,o)=>{const k=String(u&&u.url||u).split('?')[0].split('/').pop(),p=part[k];if(!p)return real(u,o);
+ const r=await real(p[0]);if(!r.ok)throw new Error('Could not download '+p[0]);
+ const count=new TransformStream({transform(c,t){got+=c.byteLength;const f=Math.min(1,got/total);$('fill').style.width=2+f*92+'%';$('msg').textContent=f<1?'Loading the city: '+Math.round(f*100)+'%':'Waking everyone up...';t.enqueue(c)}});
+ let [a,b]=[r.body.pipeThrough(count)],first=null;const rd=a.getReader(),h=await rd.read();const zipped=h.value&&h.value[0]===31&&h.value[1]===139;
+ let s=new ReadableStream({start(c){if(h.value)c.enqueue(h.value)},async pull(c){const x=await rd.read();x.done?c.close():c.enqueue(x.value)}});
+ if(zipped)s=s.pipeThrough(new DecompressionStream('gzip'));return new Response(s,{headers:{'Content-Type':p[1]}})};
+const c=$('canvas');c.addEventListener('contextmenu',e=>e.preventDefault());
+if(matchMedia('(pointer:coarse)').matches)c.addEventListener('pointerup',()=>{const e=document.documentElement;if(!document.fullscreenElement&&e.requestFullscreen)e.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})});
+const gl=document.createElement('canvas').getContext('webgl2');
+if(!gl)fail('This browser has no WebGL 2, which the game needs. Please open the link in the latest Chrome.');
+else if(!window.DecompressionStream)fail('This browser is too old for the game. Please update Chrome and open the link again.');
+else{const e=new Engine({args:[],canvas:c,canvasResizePolicy:2,ensureCrossOriginIsolationHeaders:false,executable:'game',mainPack:'game.pck',experimentalVK:false,focusCanvas:true,gdextensionLibs:[],fileSizes:{'game.wasm':38034280,'game.pck':29495128},serviceWorker:''});
+ const open=()=>{$('load').classList.add('done');document.body.classList.add('ready')};window.gameReady=open;
+ e.startGame().then(()=>{$('fill').style.width='97%';$('msg').textContent='Getting every car and character ready, so nothing freezes later...';setTimeout(open,90000)}).catch(x=>{console.error(x);fail('The game could not start: '+(x&&x.message||x)+'. Close other tabs and reload.')})}
+}</script></body></html>

@@ -1,0 +1,15 @@
+# private app key: never upload
+keys/
+*.keystore
+*.jks
+password.txt
+*KEEP-PRIVATE*
+# made by Godot, Blender and the build
+.godot/
+.vercel/
+build/
+site/
+deliver/
+out/*.bin
+__pycache__/
+*.apk

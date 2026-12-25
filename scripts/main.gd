@@ -1,0 +1,486 @@
+extends Node3D
+## Sheru Bhai's Golden City: player, crime and police, missions, input.
+var world; var hud; var cam:Camera3D; var pl:CharacterBody3D; var ch:Chara; var veh:Vehicle; var vehicles:=[]; var npcs:=[]; var flame:StandardMaterial3D; var focus:=Vector3.ZERO
+var yaw:=PI; var pitch:=-.12; var dist:=4.6; var shake:=0.; var vy:=0.; var stars:=0; var heat:=0.; var panic:=0.; var money:=999.0; var gun_i:=-1; var gun_t:=0.; var guns:=[]; var aim:=false; var started:=false; var quiet:=0.; var sheltered:=0.; var fps_low:=0.; var tier:=2; var spawn_t:=0.; var cop_t:=0.; var heli:Vehicle; var son:Npc; var voice:AudioStreamPlayer; var music:AudioStreamPlayer; var engine:AudioStreamPlayer; var siren:AudioStreamPlayer; var rainp:AudioStreamPlayer; var S:={}; var pool:=[]; var pi:=0; var said:=0.; var race:=[]; var race_i:=-1; var race_t:=0.; var ringm; var tracers:=[]; var touch:=false; var kills:=0; var zone:=""; var cast:=[]; var test:=""; var clipcd:=0.; var beam:SpotLight3D; var airpose:=0.
+const GUNS:=[["Pistol","pistol",.28,1,"gun"],["Golden Rifle","rifle",.1,1,"gun"],["Shotgun","shotgun",.75,7,"shotgun"],["Sniper","sniper",1.1,1,"shotgun"],["Rocket","rocket",1.1,0,"boom"],["Minigun","minigun",.055,1,"gun"]]
+const CIV:=["goldlion","tiger","leopard","elephant","bear","zebra","donkey","giraffe","rhino","wolf","fox","croc","hippo","rabbit","cat","bull","goat","ram","monkey","peacock","rooster","deer","snake_man","snake_lady","cobra"]
+const POL:=["pol_tiger","pol_rhino","pol_bear","pol_elephant","pol_wolf","pol_panther","pol_bull","pol_snake"]
+const HELLO:=[["Salaam, Sheru Bhai!","salaam"],["Namaste, King!","namaste"],["Sheru Bhai zindabad!","zindabad"],["Bhai, ek selfie?","selfie"],["King aa gaya!","king"],["Bhai ka swag dekho!","swag"],["Respect, Bhai!","respect"],["Aap mahaan ho, Bhai!","mahaan"],["Kaise ho, Sheru Bhai?","kaise"],["Bhai, chai piyoge?","chai"],["Sheher ki shaan, Sheru Bhai!","shaan"],["Kya suit hai, Bhai!","suit"]]
+const LADY:=["lioness","elder","snake_lady","deer","rabbit","cat","giraffe","goat","peacock"]
+const PITCH:={"elephant":.8,"rhino":.84,"hippo":.82,"bear":.86,"bull":.88,"croc":.86,"rabbit":1.18,"cat":1.1,"monkey":1.12,"rooster":1.12,"cub":1.2,"fox":1.05,"goldlion":.94,"tiger":.92}
+const LINES:=["Paisa? I stopped counting at trillion.","My sunglasses have their own bodyguard.","I don't check the time. Time checks with me.","Arab, kharab... these are my pocket money.","I bought the bank, so the ATM salutes me.","Sher akela nahi chalta. Shehar saath chalta hai."]
+const COLS:=["f4f0e6","16171b","9c1420","c9ccd2","123a78","e8a81e","2e5a3a","6b1f4a"]
+func act(n:String,keys:Array)->void:
+	InputMap.add_action(n)
+	for k in keys:
+		var e; if k is int and k<10: e=InputEventMouseButton.new(); e.button_index=k
+		else: e=InputEventKey.new(); e.physical_keycode=k
+		InputMap.action_add_event(n,e)
+func _ready()->void:
+	randomize(); for a in OS.get_cmdline_user_args(): if a.begins_with("test="): test=a.substr(5)
+	for a in [["fw",[KEY_W,KEY_UP]],["bk",[KEY_S,KEY_DOWN]],["lf",[KEY_A,KEY_LEFT]],["rt",[KEY_D,KEY_RIGHT]],["up",[KEY_SPACE]],["dn",[KEY_SHIFT]],["use",[KEY_E,KEY_ENTER]],["fly",[KEY_F]],["gun",[KEY_Q]],["phone",[KEY_P,KEY_TAB]],["talk",[KEY_T]],["horn",[KEY_H]],["roar",[KEY_R]],["song",[KEY_M]],["fire",[1]],["aim",[2]]]: act(a[0],a[1])
+	flame=StandardMaterial3D.new(); flame.shading_mode=0; flame.albedo_color=Color(1.,.62,.15,.75); flame.transparency=1; flame.blend_mode=1
+	for n in ["gun","shotgun","boom","click","coin","whoosh","horn","splash","thunder","roar","ping","win","jump","land","cardoor","ding","reload","sit","firework"]: S[n]=load("res://audio/%s.wav"%n)
+	for n in ["stone","grass","wood","water"]: for i in 3: S["step_%s%d"%[n,i]]=load("res://audio/step_%s%d.wav"%[n,i])
+	for h in HELLO: for q in ["_m","_f"]: V[h[1]+q]=load("res://audio/v/%s%s.wav"%[h[1],q])
+	for n in ["p_stop","p_hands","p_catch","p_sorry","scream_m","scream_f","lioness","elder","cub","take_m"]: V[n]=load("res://audio/v/%s.wav"%n)
+	for i in 4: var q:=AudioStreamPlayer3D.new(); q.unit_size=7.; q.max_distance=60.; q.attenuation_filter_cutoff_hz=20500.; q.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(q); mouths.append(q)
+	for i in 4: var q:=AudioStreamPlayer3D.new(); q.unit_size=4.; q.max_distance=22.; q.attenuation_filter_cutoff_hz=20500.; q.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(q); feet.append(q)
+	for n in ["birds","city","river","night","wind"]: amb[n]=player_of("res://audio/%s.wav"%n,true); amb[n].volume_db=-60.
+	for i in 10: var p:=AudioStreamPlayer.new(); add_child(p); pool.append(p)
+	voice=player_of("res://audio/voice1.mp3",false); music=player_of("res://audio/anthem.mp3",true); music.volume_db=-9; engine=player_of("res://audio/engine.wav",true); siren=player_of("res://audio/siren.wav",true); siren.volume_db=-16; rainp=player_of("res://audio/rain.wav",true); rainp.volume_db=-14
+	world=load("res://scripts/world.gd").new(); add_child(world); world.build(self)
+	cam=Camera3D.new(); cam.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.fov=66; cam.far=1900; cam.near=.3; add_child(cam); cam.current=true
+	pl=CharacterBody3D.new(); pl.collision_layer=8; pl.collision_mask=1|4|32; pl.floor_snap_length=.45; pl.floor_max_angle=1.; add_child(pl); var cs:=CollisionShape3D.new(); var k:=CapsuleShape3D.new(); k.radius=.36; k.height=1.95; cs.shape=k; cs.position.y=.98; pl.add_child(cs)
+	ch=Chara.new(); pl.add_child(ch); ch.setup(world,"sheru"); pl.position=Vector3(0,.1,-86); pl.rotation.y=0
+	for g in GUNS: var s:Node3D=world.scene("g_"+g[1]); s.visible=false; pl.add_child(s); guns.append(s)
+	var pr:=MeshInstance3D.new(); ringm=world.mesh_of("w_ring")
+	beam=SpotLight3D.new(); beam.spot_range=46; beam.spot_angle=34; beam.light_color=Color("fff0cf"); beam.shadow_enabled=false; add_child(beam); beam.visible=false
+	touch=DisplayServer.is_touchscreen_available() and (OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"))
+	fleet(); family(); hud=load("res://scripts/hud.gd").new(); add_child(hud); hud.build(self)
+	set_tier(1 if touch else 2); hud.set_touch(touch); focus=pl.position; world.tick(.1,Vector3.ZERO); drawn=focus; place_cam(1.)
+	if not OS.has_feature("web") and test=="": # the app has its own loading picture; on the web the page shows it
+		cover=CanvasLayer.new(); cover.layer=50; add_child(cover); var pic:=TextureRect.new(); pic.texture=load("res://poster.jpg"); pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.expand_mode=1; pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; cover.add_child(pic)
+		var wt:Label=hud.shad(hud.lab("Waking up Golden City...",30,Color("ffd977"),true)); wt.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); wt.offset_left=48; wt.offset_top=-86; cover.add_child(wt)
+	get_window().size_changed.connect(func(): set_tier(tier)); warm()
+	if test!="": var t=load("res://tests/auto.gd").new(); t.m=self; add_child(t)
+func player_of(p:String,lp:bool)->AudioStreamPlayer:
+	var a:=AudioStreamPlayer.new(); var s=load(p)
+	if lp:
+		if s is AudioStreamMP3: s.loop=true
+		else: s.loop_mode=AudioStreamWAV.LOOP_FORWARD; s.loop_begin=0; s.loop_end=int(s.get_length()*s.mix_rate)
+	a.stream=s; add_child(a); return a
+func sfx(n:String,db:=0.,pt:=1.)->void:
+	if not started: return
+	if test!="": heard[n]=1
+	pi=(pi+1)%pool.size(); var p=pool[pi]; p.stream=S[n]; p.volume_db=db-4; p.pitch_scale=pt; p.play()
+var heard:={}; var V:={}; var mouths:=[]; var feet:=[]; var fi:=0; var amb:={}; var hush:=0.; var amb_t:=0.; var shout:=0.; var song_on:=false
+# an animal speaks from its own place in the street. Only one speaks at a time, so the words stay clear
+func speak(x,key:String,first:=false)->bool:
+	if not started or (hush>0. and not first) or not V.has(key): return false
+	if test!="": heard[key]=1
+	var p=mouths[0]
+	for q in mouths: if not q.playing: p=q; break
+	p.stream=V[key]; p.pitch_scale=PITCH.get(x.who,1.) if x else 1.; p.volume_db=5.; p.global_position=x.global_position+Vector3(0,1.6,0) if x else focus; p.play(); hush=p.stream.get_length()/p.pitch_scale+.35
+	if x: x.c.speaking=hush-.3
+	return true
+func voice_of(x)->String: return "_f" if x.who in LADY else "_m"
+func step(p:Vector3,mine:bool,big:=1.,run:=false)->void:
+	if not started: return
+	var n:="step_%s%d"%[world.surface(p),randi()%3]
+	if mine: sfx(n,-7. if run else -11.,randf_range(.94,1.06)*big); return
+	fi=(fi+1)%feet.size(); var q=feet[fi]; q.stream=S[n]; q.pitch_scale=randf_range(.92,1.08)*big; q.volume_db=-9.; q.global_position=p; q.play()
+# the living sound of the place: birds by day, crickets by night, the river, the streets and the wind
+func ambience(dt:float)->void:
+	hush-=dt; shout-=dt; amb_t-=dt
+	if amb_t>0.: return
+	amb_t=.1; var ins:float=world.inside; var I:Rect2=world.IN; var q:=Vector2(focus.x,focus.z); var e:=minf(minf(q.x-I.position.x,I.end.x-q.x),minf(q.y-I.position.y,I.end.y-q.y)); var dry:bool=world.weather in ["clear","gold","cloudy"]; var high:=clampf(focus.y/70.,0.,1.)
+	var sp:=absf(veh.speed) if veh else 0.; var L:={"birds":(1.-world.night)*float(dry)*(1.-high)*.5,"night":world.night*float(dry)*(1.-high)*.4,"city":clampf((focus.z+20.)/60.,.15,1.)*(1.-high*.6)*.45,"river":clampf(1.-e/45.,0.,1.)*(1.-high)*.55,"wind":clampf(high*.6+sp/70.,0.,1.)*.6}
+	for n in L:
+		var a=amb[n]; var v:float=L[n]*(1.-ins*.8)*(.5 if song_on else 1.); var db:=linear_to_db(maxf(v,.0005)); a.volume_db=move_toward(a.volume_db,db-4.,4.)
+		if v>.01 and not a.playing: a.play()
+		elif v<=.01 and a.playing and a.volume_db<-48.: a.stop()
+# the song plays only when its own button is pressed
+func flip_song()->void:
+	song_on=not song_on
+	if song_on: music.volume_db=-6.; music.play()
+	else: music.stop()
+	hud.toast("Song on" if song_on else "Song off"); hud.song_t=9.
+func say(f:String)->void:
+	if voice.playing or not started: return
+	voice.stream=load("res://audio/%s.mp3"%f); voice.play(); hush=voice.stream.get_length(); music.volume_db=-20
+var sharp:=1.
+func set_tier(t:int)->void:
+	# the picture is drawn at the full sharpness of the screen. A slow phone gets fewer shadows and lights, not a blurry picture
+	tier=t; var v:=get_viewport(); v.scaling_3d_scale=clampf([960.,1260.,1800.][t]*sharp/maxf(1.,minf(get_window().size.x,get_window().size.y)),.5,1.)
+	var s:DirectionalLight3D=world.sun; s.shadow_enabled=t>0; s.directional_shadow_max_distance=[34,48,90][t]; s.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if t>1 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	RenderingServer.directional_shadow_atlas_set_size([1024,2048,4096][t],true); v.mesh_lod_threshold=[2.,1.2,1.][t]; v.msaa_3d=2 if t>1 else 1; world.env.glow_enabled=t>1; world.env.adjustment_enabled=t>0; if hud: hud.tier_label()
+# Draws one of everything behind the loading picture. Phones prepare each material the first time they see it,
+# and doing that in the middle of the game is a freeze.
+var ready_to_play:=false; var slow:=0.; var drawn:=Vector3.ZERO; var seated:=false; var arm_len:=4.6
+func warm()->void:
+	if test!="" and test!="warm": ready_to_play=true; return
+	var st:=Node3D.new(); st.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(st); var at:=Vector3(0,300,0); st.position=at; var L:=[]
+	for n in CIV+POL+["lioness","elder","cub"]: L.append([n,1.4])
+	for n in Vehicle.D: L.append(["v_"+n,7.])
+	for g in GUNS: L.append(["g_"+g[1],1.])
+	L.append(["w_ring",9.]); L.append(["w_phone",1.]); L.append(["w_house",26.]); beam.visible=true; beam.position=at+Vector3(0,1,9)
+	cam.position=at+Vector3(0,1.2,11); cam.basis=Basis(); warming=true
+	for q in [world.rain,world.snowp,world.goldp]: q.emitting=true
+	var kinds:={}
+	for r in world.rooms: if not kinds.has(r.k): kinds[r.k]=r; L.append(["w_in_"+r.k,24.])
+	for k in kinds: world.furnish(kinds[k]); await get_tree().process_frame; world.clear_room(kinds[k])
+	var began:=Time.get_ticks_msec()
+	for i in range(0,L.size(),2):
+		if Time.get_ticks_msec()-began>25000: break
+		for k in 2:
+			if i+k<L.size(): var x:Node3D=world.scene(L[i+k][0]); st.add_child(x); x.position=Vector3((k*2-1)*2.2,0,-L[i+k][1])
+		if i%8==0: tracer(at+Vector3(-1,0,0),at+Vector3(1,0,0),Color.WHITE); burst(at,Color(1,.6,.2,.8),6,2.,.1,.3); var f:=MeshInstance3D.new(); f.mesh=BoxMesh.new(); f.material_override=flame; st.add_child(f); var cg:=MeshInstance3D.new(); cg.mesh=f.mesh; cg.material_override=world.clear_glass(); cg.position.x=1.5; st.add_child(cg)
+		await get_tree().process_frame; await get_tree().process_frame
+		for c in st.get_children(): c.queue_free()
+	for q in [world.rain,world.snowp,world.goldp]: q.emitting=false
+	beam.visible=false; st.queue_free()
+	for q in S.values()+V.values()+[music.stream,engine.stream,siren.stream,rainp.stream]+["rotor","jetloop"].map(func(x): keep.append(load("res://audio/%s.wav"%x)); return keep[-1])+["voice1","voice2","son","hook"].map(func(x): keep.append(load("res://audio/%s.mp3"%x)); return keep[-1]):
+		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(q): AudioServer.register_stream_as_sample(q); await get_tree().process_frame
+	# look round the real city once, then time it and choose the quality this phone can hold
+	for i in 8: cam.position=Vector3(0,6,90); cam.basis=Basis(Vector3.UP,i*TAU/8.); await get_tree().process_frame
+	if not hud.fixed_quality:
+		for t in range(2,-1,-1):
+			set_tier(t); cam.basis=Basis(Vector3.UP,PI); for i in 6: await get_tree().process_frame
+			var a:=Time.get_ticks_usec(); for i in 24: await get_tree().process_frame
+			bench=(Time.get_ticks_usec()-a)/24000.; if bench<21.: break
+	warming=false; ready_to_play=true
+	if cover: cover.queue_free(); cover=null
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.gameReady&&window.gameReady()")
+var cover:CanvasLayer; var back_t:=-9999
+# the phone's Back button: closes what is open, and leaves the game only when pressed twice
+func _notification(w_:int)->void:
+	if w_!=NOTIFICATION_WM_GO_BACK_REQUEST: return
+	if hud and started and (hud.phone_open or hud.auc.visible): hud.toggle_phone(); return
+	if Time.get_ticks_msec()-back_t<2500 or not started: get_tree().quit(); return
+	back_t=Time.get_ticks_msec(); hud.toast("Press Back again to leave")
+var warming:=false; var keep:=[]; var bench:=0.
+func spawn(n:String,p:Vector3,ry:=0.,c:="",gold:=false)->Vehicle:
+	var v:=Vehicle.new(); add_child(v); v.setup(self,n,Color(c if c!="" else "f4f0e6"),gold); v.position=p; v.rotation.y=ry; v.reset_physics_interpolation(); vehicles.append(v); return v
+func fleet()->void:
+	var row:=["royal","hyper","super","classic","coupe","boxy"]
+	for i in 6: var s:=-1 if i<3 else 1; spawn(row[i],Vector3(s*(27+(i%3)*8.5),.05,-89),0.,["f4f0e6","f4f0e6","e8a81e","f4f0e6","9c1420","16171b"][i])
+	spawn("royal",Vector3(5,.05,-79),0,"",true); spawn("cruiser",Vector3(-5,.05,-79),0,"16171b"); spawn("sportbike",Vector3(-7.5,.05,-79),0,"",true); spawn("heli",Vector3(21.5,11.,-125),0.); spawn("heli",Vector3(-46,.05,-58),0,"16171b")
+	spawn("jet",Vector3(405,.05,70),PI/2); spawn("fighter",Vector3(405,.05,100),PI/2,"8a9098"); spawn("plane",Vector3(405,.05,128),PI/2,"e8a81e"); spawn("heli",Vector3(405,.05,160),PI/2,"9c1420")
+	for p in [["legend",-17,86,"f4f0e6"],["sedan",56,17,"123a78"],["boxy",-56,86.5,"2e5a3a"],["sportbike",12,145,"9c1420"],["cruiser",30,153,"6b1f4a"],["super",126,145,"2e5a3a"],["coupe",-126,214,"e8a81e"],["classic",92,284,"6b1f4a"]]: spawn(p[0],Vector3(p[1],.05,p[2]),PI/2,p[3])
+	spawn("police",Vector3(92,.05,146),PI/2,"17306e"); spawn("police",Vector3(118,.05,133.5),-PI/2,"17306e")
+	for i in 11:
+		var a:=Vector2i(randi_range(0,8),randi_range(0,6)); var v:=spawn(["sedan","legend","coupe","boxy","classic","sedan","cruiser"][i%7],Vector3.ZERO,0.,COLS[randi()%8]); v.ai="traffic"; road_start(v,a)
+func family()->void:
+	son=person("cub",Vector3(1.6,.66,-108),0.); son.fam=true; son.follow=true
+	for q in [["lioness",Vector3(-3.4,.68,-126.5),.3],["elder",Vector3(3.2,.68,-126.5),-.3]]: person(q[0],q[1],q[2]).fam=true
+	for s in [-1,1]: person("rhino",Vector3(s*5.2,.05,-21.),0.); person("bear" if s>0 else "elephant",Vector3(s*4.2,.62,-103.5),0.)
+	var g:=["goldlion","elephant","tiger","bear","cobra","croc","fox"]; for i in 7: person(g[i],Vector3(35-9+i*3,.05,181.5+(i%2)*1.6),0.)
+	person("monkey",Vector3(21,.05,13.2),0.); person("goat",Vector3(-49,.05,225.8),PI); person("snake_lady",Vector3(-105,.75,102),0.); person("snake_man",Vector3(23.5,.05,18.6),2.6)
+func person(n:String,p:Vector3,ry:float)->Npc:
+	var x:=Npc.new(); add_child(x); x.setup(self,n); x.position=p; x.home=Vector3(0,ry,0); x.face=ry; x.rotation.y=ry; x.reset_physics_interpolation(); x.fixed=true; npcs.append(x); return x
+func resident(r:Dictionary,s:Array)->Npc:
+	var L:=["goat","rabbit","zebra","deer","ram","cat","fox","giraffe","bull"]; var x:=person(L[randi()%L.size()] if r.k!="police" else "pol_bear",r.x*Vector3(s[0],s[1]-.52,s[2]),r.x.basis.get_euler().y+deg_to_rad(s[3])); x.sit=true; return x
+func people(on:bool)->void:
+	people_on=on
+	if not on: for x in npcs.duplicate(): if not x.fixed and not x.cop and not x.follow: poof(x.global_position+Vector3.UP); remove_npc(x)
+func remove_npc(x)->void: npcs.erase(x); x.queue_free()
+func player_fwd()->Vector3: return (veh.global_basis.z if veh else pl.global_basis.z)
+# ---------- roads ----------
+func nd(a:Vector2i)->Vector3: return Vector3(-280+70*a.x,.05,70*a.y)
+func road_start(v:Vehicle,a:Vector2i)->void:
+	v.nodeA=a; v.nodeB=pick(v,a,Vector2i.ZERO); var d:=Vector3(v.nodeB.x-a.x,0,v.nodeB.y-a.y); v.position=nd(a)+d*randf_range(14,50)+left(d)*3.3; v.rotation.y=atan2(d.x,d.z); v.state=1; v.tar=nd(v.nodeB)-d*9.+left(d)*3.3; if v.is_inside_tree(): v.reset_physics_interpolation()
+func left(d:Vector3)->Vector3: return Vector3(d.z,0,-d.x)
+func pick(v:Vehicle,a:Vector2i,back:Vector2i)->Vector2i:
+	var o:=[]; for q in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]: var b:Vector2i=a+q; if b.x>=0 and b.x<=8 and b.y>=0 and b.y<=6 and b!=back: o.append(b)
+	if v.ai=="chase": o.sort_custom(func(x,y): return nd(x).distance_squared_to(focus)<nd(y).distance_squared_to(focus)); return o[0]
+	return o[randi()%o.size()]
+func road_ai(v:Vehicle,dt:float)->void:
+	if v.ai=="traffic" and (not traffic_on or frozen): v.speed=0.; return
+	var p:=v.global_position; var to:=v.tar-p; to.y=0; var goal:=11. if v.ai=="traffic" else 27.; var f:=v.global_basis.z
+	if v.ai=="chase":
+		var pd:=Vector2(p.x-focus.x,p.z-focus.z).length()
+		if pd<20.: 
+			goal=0.
+			if v.cops>0 and v.speed<4.:
+				v.cops-=1; var c:=person(POL[randi()%8],p+v.global_basis.x*2.*(1 if v.cops else -1),v.rotation.y); c.fixed=false
+		if stars==0 and v.cops<=0: v.ai="traffic"
+	for q in ([focus] if not veh or not veh.flying else [])+near_cars(v): var r:Vector3=q-p; r.y=0; if r.length()<11. and r.normalized().dot(f)>.8 and v.ai=="traffic": goal=0.
+	if to.length()<2.4:
+		var d:=Vector3(v.nodeB.x-v.nodeA.x,0,v.nodeB.y-v.nodeA.y)
+		if v.state==1: var n:=pick(v,v.nodeB,v.nodeA); v.nodeA=v.nodeB; v.nodeB=n; d=Vector3(n.x-v.nodeA.x,0,n.y-v.nodeA.y); v.tar=nd(v.nodeA)+d*9.+left(d)*3.3; v.state=0
+		else: v.tar=nd(v.nodeB)-d*9.+left(d)*3.3; v.state=1
+	if v.state==0: goal=minf(goal,7. if v.ai=="traffic" else 13.)
+	v.speed=move_toward(v.speed,goal,dt*(8. if goal>v.speed else 22.)); var want:=atan2(to.x,to.z)
+	if v.speed>.3: v.rotation.y=lerp_angle(v.rotation.y,want,1-exp(-dt*3.6))
+	var mv:=v.global_basis.z*v.speed*dt; v.global_position+=mv; v.global_position.y=.05
+func near_cars(v)->Array:
+	var o:=[]; for q in vehicles: if q!=v and q.global_position.distance_squared_to(v.global_position)<180: o.append(q.global_position)
+	return o
+# ---------- crime ----------
+var traffic_on:=true; var people_on:=true; var police_off:=false; var frozen:=false; var party:=0.; var show_t:=0.; var moon:=false; var slowmo:=false
+func crime(n:int,_p:Vector3)->void:
+	if police_off: panic=9.; return
+	heat=minf(heat+n,14.); var s:=clampi(ceili(heat/2.6),1,5); quiet=0.; panic=9.
+	if s>stars: stars=s; hud.toast("Police are after Sheru Bhai!" if s==1 else "Wanted level %d"%s); cop_t=.4
+func killed(x)->void:
+	kills+=1; crime(2 if x.cop else 1,x.global_position)
+	if x.cop: money+=.5
+func clear_wanted()->void:
+	stars=0; heat=0; panic=0
+	for x in npcs.duplicate(): if x.cop and not x.fixed and x.global_position.distance_to(focus)>40: remove_npc(x)
+	if heli: vehicles.erase(heli); heli.queue_free(); heli=null
+func cop_shot(from:Vector3,_x)->void:
+	var to:=focus+Vector3(randf_range(-.5,.5),1.2+randf_range(-.4,.6),randf_range(-.5,.5)); tracer(from,to,Color(1,.9,.6)); sfx("gun",-12,randf_range(.8,1.)); spark(to); if randf()<.35: sfx("ping",-10,randf_range(.8,1.3)); hud.untouch()
+func police(dt:float)->void:
+	siren.volume_db=-18; var ch_:=0; for v in vehicles: if v.ai=="chase": ch_+=1
+	if stars>0 and ch_>0 and not siren.playing and started: siren.play()
+	if (stars==0 or ch_==0) and siren.playing: siren.stop()
+	if stars==0:
+		for v in vehicles.duplicate(): if v.id=="police" and v.ai in ["traffic","chase"] and v!=veh and (v.global_position.distance_to(focus)>70. or cam.is_position_behind(v.global_position)): vehicles.erase(v); v.queue_free()
+		return
+	quiet+=dt; if quiet>26.: heat=maxf(0,heat-2.6); quiet=16.; stars=ceili(heat/2.6); if stars==0: hud.toast("Police gave up. Nobody can touch Sheru Bhai."); clear_wanted(); return
+	cop_t-=dt
+	if cop_t<=0:
+		cop_t=7.-stars*.8; var n:=0; for x in npcs: if x.cop and not x.dead and x.global_position.distance_to(focus)<90: n+=1
+		if ch_<mini(stars,4) and n<4+stars*2 and focus.z>-30 and focus.x<300 and focus.x>-300:
+			var best:=Vector2i(4,1); var bd:=1e9; for i in 9: for j in 7: var dd:=absf(nd(Vector2i(i,j)).distance_to(focus)-85.)+randf()*25.; if dd<bd: bd=dd; best=Vector2i(i,j)
+			var v:=spawn("police",Vector3.ZERO,0.,"17306e"); v.ai="chase"; v.cops=2; road_start(v,best)
+		elif n<3+stars*2 and focus.y<8.:
+			cop_t=.4
+			for k in 10: # officers arrive on open ground, never inside a building
+				var a:=randf()*TAU; var p:=focus+Vector3(cos(a),0,sin(a))*30.; p.y=.1
+				if world.IN.grow(-4).has_point(Vector2(p.x,p.z)) and world.open_ground(p): var c:=person(POL[randi()%8],p,0.); c.fixed=false; cop_t=7.-stars*.8; break
+		if stars>=4 and not heli: heli=spawn("heli",focus+Vector3(60,40,0),0,"17306e"); heli.ai="orbit"; heli.flying=true
+	if heli and is_instance_valid(heli):
+		var a:=Time.get_ticks_msec()*.0005; var p:=focus+Vector3(cos(a)*26,20,sin(a)*26); heli.global_position=heli.global_position.lerp(p,dt*1.2); heli.rotation.y=lerp_angle(heli.rotation.y,atan2(-sin(a),cos(a)),dt*3.); heli.idle=1; heli.look(dt); heli.idle=1
+		if randf()<dt*2.2: cop_shot(heli.global_position,null)
+	elif heli: heli=null
+# ---------- effects ----------
+func tracer(a:Vector3,b:Vector3,c:Color)->void:
+	var mi:=MeshInstance3D.new(); mi.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; var bm:=BoxMesh.new(); var L:=a.distance_to(b); if L<.1: return
+	bm.size=Vector3(.025,.025,L); mi.mesh=bm; var mt:=StandardMaterial3D.new(); mt.shading_mode=0; mt.albedo_color=c; mt.blend_mode=1; mt.transparency=1; mi.material_override=mt; mi.cast_shadow=0; add_child(mi); mi.look_at_from_position((a+b)/2.,b,Vector3.UP if absf((b-a).normalized().y)<.98 else Vector3.RIGHT); var tw:=create_tween(); tw.tween_property(mt,"albedo_color:a",0.,.09); tw.tween_callback(mi.queue_free)
+func burst(p:Vector3,c:Color,n:int,sp:float,size:float,life:float,grav:=-9.)->void:
+	var q:=CPUParticles3D.new(); q.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; q.amount=n; q.one_shot=true; q.explosiveness=1.; q.lifetime=life; q.direction=Vector3.UP; q.spread=180; q.initial_velocity_min=sp*.3; q.initial_velocity_max=sp; q.gravity=Vector3(0,grav,0); var sm:=SphereMesh.new(); sm.radius=size; sm.height=size*2; sm.radial_segments=8; sm.rings=4; var mt:=StandardMaterial3D.new(); mt.shading_mode=0; mt.albedo_color=c; mt.transparency=1; sm.material=mt; q.mesh=sm; q.cast_shadow=0; var cv:=Curve.new(); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,0)); q.scale_amount_curve=cv; add_child(q); q.global_position=p; q.emitting=true; get_tree().create_timer(life+.2).timeout.connect(q.queue_free)
+func spark(p:Vector3)->void: burst(p,Color(1,.8,.3),5,4.,.03,.25)
+func poof(p:Vector3)->void: burst(p,Color(.95,.92,.85,.7),12,3.,.22,.6,1.); burst(p,Color(1,.8,.2),8,5.,.07,.7)
+func boom(p:Vector3)->void:
+	burst(p,Color(1,.55,.12,.9),22,11.,.8,.7,2.); burst(p,Color(.16,.15,.15,.75),16,6.,1.1,1.5,3.); sfx("boom",2); shake=clampf(18./maxf(8.,p.distance_to(cam.global_position)),0,.8)
+	for x in npcs.duplicate(): var d:Vector3=x.global_position-p; if d.length()<8.: x.die(d.normalized()*9.+Vector3(0,7,0))
+	for v in vehicles.duplicate(): if v!=veh and is_instance_valid(v): var d:Vector3=v.global_position-p; if d.length()<7. and d.length()>.8: v.hp-=2; v.bump(d.normalized()*13.); if v.hp<=0: get_tree().create_timer(.25).timeout.connect(func(): if is_instance_valid(v): v.explode())
+	crime(1,p)
+# ---------- shooting ----------
+var last_gun:=0
+func select_gun(i:int)->void:
+	if i>=0: last_gun=i
+	gun_i=i; for k in guns.size(): guns[k].visible=k==i and not veh
+	ch.gun=guns[i] if i>=0 else null; if i>=0: ch.gun_kind=GUNS[i][1]
+	hud.gun_label(); sfx("reload" if i>=0 else "click",-5)
+func shoot()->void:
+	if gun_i<0: return # a gun only comes out when he picks one
+	if gun_t>0 or veh and veh.kind=="car" and not veh.flying and false: return
+	var g=GUNS[gun_i]; gun_t=g[2]; ch.shot=1.; sfx(g[4],-3 if gun_i!=5 else -9,randf_range(.92,1.08)); shake=maxf(shake,.05+.1*float(gun_i in [2,3,4]))
+	var o:=cam.global_position; var d:=-cam.global_basis.z; var mz:Vector3=(guns[gun_i].global_position+guns[gun_i].global_basis.z*[.24,.7,.66,.98,.72,.72][gun_i]) if not veh else veh.global_position+Vector3(0,1.2,0)+player_fwd()*(veh.hs.z+.3); burst(mz,Color(1,.8,.35),4,2.,.07,.08)
+	var best=null; var bd:=.985 if not touch else .955
+	for x in npcs+vehicles:
+		if x==veh or (x is Npc and (x.dead or x.fam)) or (x is Vehicle and not (x.ai in ["chase","orbit"])): continue
+		var r:Vector3=x.global_position+Vector3(0,1.15,0)-o; if r.length()>150 or r.dot(d)<0: continue
+		var q:=r.normalized().dot(d)+ (0.002 if x is Npc and x.cop else 0.); if q>bd: bd=q; best=x
+	if best: d=(best.global_position+Vector3(0,1.15,0)-o).normalized()
+	if gun_i==4: rocket(mz,o+d*160.); return
+	for i in g[3]:
+		var dd:=d if i==0 else (d+Vector3(randf_range(-.06,.06),randf_range(-.05,.05),randf_range(-.06,.06))).normalized(); var rq:=PhysicsRayQueryParameters3D.create(o+dd*(dist*.8 if not veh else 9.),o+dd*260.,1|2|4); if veh: rq.exclude=[veh.get_rid()]
+		var h:=get_world_3d().direct_space_state.intersect_ray(rq); var e:Vector3=h.position if h else o+dd*200.; tracer(mz,e,Color(1,.78,.3))
+		if h:
+			spark(e)
+			if h.collider is Npc: h.collider.die(dd*4.+Vector3(0,2.5,0))
+			elif h.collider is Vehicle: h.collider.hit(1 if gun_i!=3 else 3)
+func rocket(a:Vector3,b:Vector3)->void:
+	var rq:=PhysicsRayQueryParameters3D.create(a,a+(b-a).normalized()*220.,1|2|4); if veh: rq.exclude=[veh.get_rid()]
+	var h:=get_world_3d().direct_space_state.intersect_ray(rq); var e:Vector3=h.position if h else a+(b-a).normalized()*160.; var mi:=MeshInstance3D.new(); var s:=SphereMesh.new(); s.radius=.16; s.height=.32; mi.mesh=s; mi.material_override=flame; mi.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); mi.global_position=a; var tw:=create_tween(); tw.tween_property(mi,"global_position",e,a.distance_to(e)/95.); tw.tween_callback(rocket_end.bind(e,h.collider if h else null,mi))
+func rocket_end(e:Vector3,o,mi)->void:
+	boom(e); mi.queue_free()
+	if is_instance_valid(o) and o is Vehicle: o.explode()
+# ---------- people & lines ----------
+func greet(x)->void:
+	if not hush<=0.: x.greeted=1.; return # somebody is speaking: wait for a turn
+	var h=HELLO[hello_i%HELLO.size()] if not x.fam else {"cub":["Papa, chalo, gaadi udaate hain!","cub"],"lioness":["Chain pehen lo, raja lagte ho.","lioness"],"elder":["Beta, pehle kuch kha lo.","elder"]}[x.who]; hello_i+=1+randi()%4; hud.bubble(x,h[0]); speak(x,h[1] if x.fam else h[1]+voice_of(x))
+	money+=.001
+var hello_i:=randi()%12
+func talk()->void:
+	if son and is_instance_valid(son) and son.global_position.distance_to(focus)<5. and randf()<.5: say("son")
+	else: say(["voice1","voice2"][randi()%2])
+	hud.line(LINES[randi()%LINES.size()]); said=3.
+func roar()->void:
+	sfx("roar",3); shake=.35; said=1.; for x in npcs: if x.global_position.distance_to(focus)<25 and x.state=="walk": x.greeted=0
+# ---------- vehicles ----------
+func use()->void:
+	if hud.phone_open: return
+	if veh: leave(); return
+	if zone=="lift": sfx("ding",-4); hud.toggle_phone(); hud.page("lift"); return
+	if zone=="sit": var S_=world.seat_near(pl.global_position); if S_: sfx("sit",-3); seated=true; pl.global_transform=S_; yaw=pl.rotation.y+.5; pitch=-.12; pl.reset_physics_interpolation()
+	if zone=="sit": return
+	if zone!="": hud.activity(zone); return
+	var b=null; var bd:=5.2
+	for v in vehicles: var d:float=maxf(0.,v.global_position.distance_to(pl.global_position)-(v.hs.z*.6)); if d<bd: bd=d; b=v
+	if b: enter(b)
+func enter(v:Vehicle)->void:
+	if v==heli: heli=null
+	if v.ai=="traffic" and v.cops==0: hud.toast("Citizen: Le jao Bhai, aapki hi gaadi hai!"); speak(null,"take_m",true)
+	veh=v; v.ai=""; v.driver=true; v.knock=Vector3.ZERO; pl.collision_layer=0; pl.collision_mask=0; pl.visible=true; for g in guns: g.visible=false
+	v.clear_glass(); v.seat(pl,ch); ch.animate(1.); pl.reset_physics_interpolation()
+	sfx("cardoor" if v.kind!="bike" else "click"); hud.vehicle(v); dist=v.hs.z*2.1+3.4; yaw=v.rotation.y+PI; pitch=-.16; engine.stream=load("res://audio/%s.wav"%{"heli":"rotor","plane":"jetloop"}.get(v.kind,"engine")); loopit(engine.stream); if started: engine.play()
+	if gun_i<0: pass
+func loopit(s)->void: s.loop_mode=AudioStreamWAV.LOOP_FORWARD; s.loop_end=int(s.get_length()*s.mix_rate)
+func leave()->void:
+	beam.visible=false
+	var v:=veh; var side:=v.global_basis.x*(v.hs.x+.9); v.driver=false; veh=null; pl.global_position=v.global_position+side+Vector3(0,.3,0); pl.rotation=Vector3(0,v.rotation.y,0); pl.collision_layer=8; pl.collision_mask=1|4|32; pl.visible=true; ch.scale=Vector3.ONE; vy=0; pl.reset_physics_interpolation(); ch.pose="idle"; dist=4.6; engine.stop(); hud.vehicle(null); if v.kind!="bike": sfx("cardoor",-3,.94)
+	if gun_i>=0: guns[gun_i].visible=true
+	if v.global_position.y>4.: airpose=1.
+func summon(n:String,gold:=false)->void:
+	if veh: leave()
+	var f:=pl.global_basis.z; var d=3.+Vehicle.D[n][2].z; var p=pl.global_position+f*d; p.y=maxf(p.y,0.)+.6; var v:=spawn(n,p,pl.rotation.y+PI/2,"" if n!="fighter" else "8a9098",gold); poof(p+Vector3.UP); sfx("whoosh"); hud.toast("%s has arrived"%v.label())
+	var extra:=[]; for q in vehicles: if q.ai=="" and q!=veh and q.global_position.distance_to(focus)>160: extra.append(q)
+	if vehicles.size()>46 and extra.size(): vehicles.erase(extra[0]); extra[0].queue_free()
+func teleport(p:Vector3)->void:
+	if veh: leave()
+	seated=false; pl.global_position=p; vy=0; focus=p; pl.velocity=Vector3.ZERO; pl.reset_physics_interpolation(); arm_len=dist; sfx("whoosh"); poof(p+Vector3.UP)
+# ---------- sky race ----------
+func start_race()->void:
+	for r in race: r.queue_free()
+	race=[]; race_i=0; race_t=0.; var c:=focus+Vector3(0,22,0); var f:=player_fwd(); var a:=atan2(f.x,f.z); var p:=c
+	for i in 12:
+		a+=randf_range(-.5,.5); p+=Vector3(sin(a),0,cos(a))*62.; p.y=clampf(p.y+randf_range(-14,18),24,130); if absf(p.x-100)>420 or absf(p.z-110)>370: a+=PI*.6
+		p=clear_air(p)
+		var r:=MeshInstance3D.new(); r.mesh=ringm; add_child(r); r.global_position=p; r.rotation.y=a; r.cast_shadow=0; race.append(r)
+	hud.toast("Fly through 12 golden rings!")
+# lifts a ring until nothing solid is near it
+func clear_air(p:Vector3)->Vector3:
+	var q:=PhysicsShapeQueryParameters3D.new(); var s:=SphereShape3D.new(); s.radius=11.; q.shape=s; q.collision_mask=1
+	for i in 40:
+		q.transform.origin=p
+		if get_world_3d().direct_space_state.intersect_shape(q,1).is_empty(): break
+		p.y+=6.
+	return p
+func race_tick(dt:float)->void:
+	race_t+=dt; for i in race.size(): race[i].visible=i>=race_i and i<race_i+3
+	if race[race_i].global_position.distance_to(focus)<8.5:
+		race_i+=1; sfx("coin",0,1.+race_i*.04)
+		if race_i>=race.size(): sfx("win"); money+=100.; hud.toast("Sky race won in %.1f seconds. +100 trillion!"%race_t); race_i=-1; for r in race: r.queue_free()
+		if race_i<0: race=[]
+# ---------- loop ----------
+func _unhandled_input(e:InputEvent)->void:
+	if not started: return
+	if e is InputEventMouseMotion and not touch and (Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or e.button_mask&3): look(e.relative*.0028)
+	if e is InputEventMouseButton and e.pressed and not touch:
+		if e.button_index==1 and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED and not hud.phone_open and test=="": Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+		if e.button_index==4: dist=maxf(2.4,dist-.6)
+		if e.button_index==5: dist=minf(24,dist+.6)
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode>=KEY_1 and e.physical_keycode<=KEY_6: var gk:int=e.physical_keycode-KEY_1; select_gun(-1 if gun_i==gk else gk)
+		elif e.physical_keycode==KEY_0: select_gun(-1)
+func look(d:Vector2)->void: yaw-=d.x; pitch=clampf(pitch-d.y,-1.25,.75)
+func _physics_process(dt:float)->void:
+	focus=veh.global_position if veh else pl.global_position; world.tick(dt,cam.global_position); world.rooms_tick(dt,focus); world.boats_tick(dt); shows(dt)
+	if not started: yaw=.42+sin(Time.get_ticks_msec()*.00022)*.3; pitch=.03; dist=3.3; ch.pose="boss"; ch.animate(dt); return
+	var J=Input.is_action_just_pressed; var P=Input.is_action_pressed; var inp:=Vector2.ZERO
+	if not hud.phone_open: inp=Vector2(Input.get_axis("lf","rt"),Input.get_axis("bk","fw")); if hud.stick.length()>.08: inp=hud.stick
+	if test!="" and has_meta("inp"): inp=get_meta("inp")
+	if J.call("use"): use()
+	if J.call("phone"): hud.toggle_phone()
+	if J.call("talk"): talk()
+	if J.call("roar"): roar()
+	if J.call("horn") and veh: sfx("horn")
+	if J.call("song"): flip_song()
+	if J.call("gun"): # out of the pocket: he chooses. Back in the pocket: one press
+		if gun_i>=0: select_gun(-1)
+		elif not hud.phone_open: hud.toggle_phone(); hud.page("guns")
+	if J.call("fly") and veh: veh.toggle_fly()
+	var upnow:bool=P.call("up") and not hud.phone_open; jbuf=.15 if upnow and not was_up else jbuf-dt; was_up=upnow
+	gun_t-=dt; said-=dt; clipcd-=dt; panic=maxf(0,panic-dt); aim=P.call("aim")
+	var fire:bool=P.call("fire") and not hud.phone_open and (touch and hud.firing or not touch and (Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or P.call("aim"))) or hud.firing or hud.fire_tap
+	hud.fire_tap=false
+	if fire: shoot()
+	if veh: 
+		veh.drive(dt,Vector2(inp.x,inp.y),P.call("up"),P.call("dn")); veh.seat(pl,ch); ch.animate(dt)
+		if absf(veh.speed)>7. and focus.y<3.: for x in npcs.duplicate(): if not x.dead and not x.fam and x.global_position.distance_to(focus+veh.global_basis.z*veh.hs.z*.5*signf(veh.speed))<veh.hs.x+1.3: x.die(veh.global_basis.z*veh.speed*.55+Vector3(0,6,0)); sfx("shotgun",-10,1.6)
+		engine.pitch_scale=clampf(.6+absf(veh.speed)/55.*1.1,.5,2.2); engine.volume_db=-17 if veh.kind!="heli" else -12
+		beam.visible=world.night>.3 or world.dk>.6; beam.light_energy=7.; var vb:=veh.global_basis; beam.global_position=veh.global_position+vb.z*(veh.hs.z+.1)+Vector3(0,.75,0); beam.global_basis=Basis.looking_at((vb.z-vb.y*.13).normalized(),Vector3.UP)
+	else: walk(dt,inp,upnow,P.call("dn") or inp.length()>1.05,fire)
+	focus=veh.global_position if veh else pl.global_position
+	police(dt); ambience(dt); crowd(dt); zones(dt); if race_i>=0: race_tick(dt)
+	if not voice.playing: music.volume_db=move_toward(music.volume_db,-6. if not veh else -8.,dt*8.)
+	var wetnow:bool=world.weather in ["rain","storm"]
+	if wetnow and not rainp.playing: rainp.play()
+	if not wetnow and rainp.playing: rainp.stop()
+func _process(dt:float)->void:
+	if warming: return
+	# the camera follows the smooth, in-between position on every drawn frame
+	drawn=(veh if veh else pl).get_global_transform_interpolated().origin; place_cam(dt); perf(dt)
+func shows(dt:float)->void:
+	party=maxf(0.,party-dt); if show_t<=0.: return
+	show_t-=dt; if randf()<dt*3.2:
+		var a:=yaw+PI+randf_range(-.8,.8); var p:=focus+Vector3(sin(a),0,cos(a))*randf_range(45,80)+Vector3(0,randf_range(32,55),0); burst(p,Color.from_hsv(randf(),.75,1.),46,17.,.34,1.7,-5.); burst(p,Color(1,.95,.7),16,9.,.2,1.,-5.); sfx("firework",-6,randf_range(.85,1.2))
+var jbuf:=0.; var was_up:=false; var airt:=0.; var jumping:=false; var fell:=0.
+func walk(dt:float,inp:Vector2,held:bool,run:bool,fire:bool)->void:
+	if seated and (inp.length()>.25 or jbuf>0. or fire): seated=false; jbuf=0.; pl.global_position+=pl.global_basis.z*1.+Vector3(0,.35,0); pl.reset_physics_interpolation()
+	if seated:
+		pl.velocity=Vector3.ZERO; vy=0.; ch.spd=0.; ch.pose="throne"; if ch.gun: ch.gun.visible=false
+		ch.animate(dt); return
+	var fw:=Vector3(-sin(yaw),0,-cos(yaw)); var rt:=Vector3(cos(yaw),0,-sin(yaw)); var mv:=(fw*inp.y+rt*inp.x); if mv.length()>1.: mv=mv.normalized()
+	var sp:=9.5 if run or (touch and inp.length()>.93) else 4.2; var fl:=pl.is_on_floor()
+	if fl:
+		if airt>.12 or jumping: # landing: knees give a little, and dust flies after a big drop
+			sfx("splash" if world.surface(pl.global_position)=="water" else "land",lerpf(-12.,-2.,clampf(-fell/14.,0.,1.)),randf_range(.95,1.05))
+			ch.land=clampf(-fell/14.,.35,1.); if fell<-7.: burst(pl.global_position,Color(.8,.74,.62,.6),8,2.6,.09,.45,1.)
+		vy=-.4; airpose=0; airt=0.; jumping=false
+	else:
+		airt+=dt; fell=vy; if pl.is_on_ceiling() and vy>0.: vy=0.
+		vy=maxf(vy-(5. if moon else 24.)*dt,-38. if not held else -6.)
+	# one press is one jump. A press just before landing, or just after stepping off an edge, still counts
+	if jbuf>0. and not jumping and (fl or airt<.12): vy=9.2; fl=false; jumping=true; jbuf=0.; airt=0.; fell=0.; ch.land=0.; sfx("jump",-7,randf_range(.96,1.05))
+	var hv:=Vector3(pl.velocity.x,0,pl.velocity.z).lerp(mv*sp,1-exp(-dt*(11. if fl else 4.))); pl.velocity=Vector3(hv.x,vy,hv.z); pl.move_and_slide()
+	if pl.is_on_wall() and fl and mv.length()>.1: # step up small ledges
+		if not pl.test_move(pl.global_transform.translated(Vector3(0,.42,0)),mv*.35): pl.global_position+=Vector3(0,.42,0)+mv*.12
+	var armed:=gun_i>=0 and (fire or aim or gun_t>-1.2)
+	if armed: pl.rotation.y=lerp_angle(pl.rotation.y,yaw+PI,1-exp(-dt*18.))
+	elif mv.length()>.1: pl.rotation.y=lerp_angle(pl.rotation.y,atan2(mv.x,mv.z),1-exp(-dt*12.))
+	pl.rotation.x=0; pl.rotation.z=0; ch.spd=hv.length() if fl else 0.; ch.airv=vy; ch.aim_pitch=pitch if armed else -.5; ch.pose="aim" if armed else ("air" if not pl.is_on_floor() and (jumping or airt>.12) else ("talk" if said>0 else ("boss" if hv.length()<.2 and gun_i<0 else "idle"))); 
+	if hud.phone_open and hud.ph.visible and pl.is_on_floor(): ch.pose="phone"
+	if ch.gun: ch.gun.visible=ch.pose!="phone"
+	var lv:=pl.global_basis.inverse()*hv; ch.mdir=Vector2(lv.x,lv.z).normalized() if hv.length()>.3 and armed else Vector2(0,1)
+	ch.animate(dt)
+	if ch.stepped: ch.stepped=false; if fl and hv.length()>.8: step(pl.global_position,true,1.,hv.length()>6.)
+	if world.on_water(pl.global_position) and pl.global_position.y<-.5 and hv.length()>1. and randf()<dt*5.: burst(pl.global_position,Color(.8,.95,1,.8),6,3.,.06,.4); if randf()<.3: sfx("splash",-14)
+	if pl.global_position.y<-20: teleport(Vector3(0,1,-86))
+func place_cam(dt:float)->void:
+	var t:=drawn+Vector3(0,1.62 if not veh else veh.hs.y*2.+.5,0); var B:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch); var L:=dist
+	if veh:
+		if inp_idle()>1.1 or not started: var s:=signf(veh.speed) if absf(veh.speed)>2. else 0.; if s!=0.: yaw=lerp_angle(yaw,veh.get_global_transform_interpolated().basis.get_euler().y+PI,1-exp(-dt*2.2)); pitch=lerpf(pitch,-.17,1-exp(-dt*1.2))
+		L+=absf(veh.speed)*.035
+	elif not started: t+=-B.x*.75-Vector3(0,.25,0)
+	else: 
+		if world.inside>.3: L=minf(L,2.9)
+		if hud.ph.visible: t+=B.x*.75; L=minf(L,2.5) # he stands beside the phone screen
+		elif gun_i>=0 or aim: t+=B.x*.62; L=minf(L,1.7 if aim and gun_i==3 else (2.4 if aim else 3.6))
+		else: t+=B.x*.25
+	var e:=t+B.z*L; var rq:=PhysicsRayQueryParameters3D.create(t,e,1); var h:=get_world_3d().direct_space_state.intersect_ray(rq); 
+	# a wall pulls the camera in at once, and it slides back out gently
+	var want:=L if not h else maxf(.6,t.distance_to(h.position)-.45); arm_len=want if want<arm_len else lerpf(arm_len,want,1-exp(-dt*7.)); e=t+B.z*arm_len
+	e.y=maxf(e.y,.25 if not world.on_water(e) else -.45); shake=maxf(0,shake-dt*1.6); cam.global_position=e; cam.global_basis=B; cam.h_offset=randf_range(-1,1)*shake*.35; cam.v_offset=randf_range(-1,1)*shake*.35; var fv:=66.+(clampf(absf(veh.speed)*.14,0,16) if veh else 0.)-(22. if aim and gun_i==3 else 0.); cam.fov=lerpf(cam.fov,fv,1-exp(-dt*5.))
+var idle_t:=0.; var last:=Vector2.ZERO
+func inp_idle()->float:
+	var n:=Vector2(yaw,pitch); return hud.look_idle if touch else (0. if Input.get_last_mouse_velocity().length()>60. else 2.)
+func crowd(dt:float)->void:
+	spawn_t-=dt; if spawn_t>0: return
+	spawn_t=.25; var n:=0; for x in npcs.duplicate():
+		if x.fixed or x.dead or x.follow: continue
+		var d:float=x.global_position.distance_to(focus)
+		if d>185: remove_npc(x)
+		elif not x.cop: n+=1
+	var mx:int=[9,15,24][tier]
+	if n<mx and people_on and not frozen and focus.z>-60 and focus.y<60:
+		for k in 6:
+			var b:=Vector2i(clampi(floori((focus.x+280)/70.)+randi_range(-1,1),0,7),clampi(floori(focus.z/70.)+randi_range(-1,1),0,5)); var u:=randf()*209.; var x:=Npc.new(); x.blk=b; x.u=u; x.dir=1. if randf()<.5 else -1.
+			add_child(x); x.on_block(); var d:=x.global_position.distance_to(focus); if (d<26 and started) or d<95. and started and not cam.is_position_behind(x.global_position) or d>170: x.queue_free(); continue
+			x.reset_physics_interpolation()
+			x.setup(self,CIV[randi()%CIV.size()]); npcs.append(x); break
+func zones(dt:float)->void:
+	zone=""; if not veh: 
+		if world.lift_near(pl.global_position): zone="lift"
+		elif not seated and world.seat_near(pl.global_position): zone="sit"
+		for z in [["auction",Vector3(-105,0,105)],["chai",Vector3(21,0,17)],["chai",Vector3(-49,0,222)],["throne",Vector3(0,1.5,-131)]]: if pl.global_position.distance_to(z[1])<(8. if z[0]=="auction" else 4.2): zone=z[0]
+	for c in world.coins:
+		if not c.visible: continue
+		var d:float=c.global_position.distance_to(focus); if d<120: c.rotate_y(dt*2.6)
+		if d<(3.5 if veh else 1.8): c.visible=false; money+=1.; sfx("coin"); hud.toast("+1 trillion"); get_tree().create_timer(60.).timeout.connect(func(): c.visible=true)
+func perf(dt:float)->void:
+	if test!="" or hud.fixed_quality or not started or dt>.5: return
+	slow=lerpf(slow,dt,.03); fps_low=fps_low+dt if slow>.027 else maxf(0,fps_low-dt)
+	if fps_low>3. and (tier>0 or sharp>.9 and slow>.042): # simpler shadows and lights first; only a very slow phone gets a slightly softer picture
+		fps_low=-6.
+		if tier>0: set_tier(tier-1)
+		else: sharp=.84; set_tier(0)
+func start()->void:
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.gameStarted&&window.gameStarted()")
+	started=true; yaw=PI; pitch=-.1; dist=4.6; hud.toast("Welcome home, Sheru Bhai")
