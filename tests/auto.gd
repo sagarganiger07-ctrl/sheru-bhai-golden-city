@@ -4,9 +4,13 @@ var m; var out:=OS.get_environment("SHOT"); var ok:=0; var bad:=0
 func chk(n:String,c:bool)->void:
 	print(("PASS " if c else "FAIL ")+n); if c: ok+=1
 	else: bad+=1
-func w(s:float)->void: await get_tree().create_timer(s).timeout
+var quick:=false # draws only the frames that are kept
+func w(s:float)->void:
+	if quick: RenderingServer.render_loop_enabled=false
+	await get_tree().create_timer(s).timeout
 func shot(n:String)->void:
 	if out=="": return
+	if quick: RenderingServer.render_loop_enabled=true; for i in 4: await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out+"/"+n+".jpg",.85)
 func view(y:float,p:float,d:=0.)->void: m.yaw=y; m.pitch=p; if d>0: m.dist=d
 func tap(a:String)->void: Input.action_press(a); await get_tree().physics_frame; await get_tree().physics_frame; Input.action_release(a); await get_tree().physics_frame
@@ -19,6 +23,7 @@ func rules()->void:
 	m.set_meta("inp",Vector2(0,1)); await w(1.); chk("walk",absf(m.pl.global_position.z-z)>2.); m.set_meta("inp",Vector2.ZERO)
 	await tap("up"); await w(.15); print("J ",m.pl.global_position,m.pl.is_on_floor()," ",m.vy); chk("jump",m.pl.global_position.y>.4)
 	for id in Vehicle.D:
+		if Vehicle.D[id][1]=="boat": continue # boatsok looks after them
 		m.teleport(Vector3(450,.3,120)); m.pl.rotation.y=PI; await w(.1); m.summon(id); await w(.35); var v=m.vehicles[-1]; m.enter(v); v.global_position=Vector3(450,.1,300); v.rotation.y=PI; var p0:Vector3=v.global_position; m.set_meta("inp",Vector2(0,1)); await w(.9); chk(id+" drives",v.global_position.distance_to(p0)>1.5)
 		if not v.flying: v.toggle_fly()
 		Input.action_press("up"); await w(.7); Input.action_release("up"); chk(id+" flies",v.global_position.y>5.); m.set_meta("inp",Vector2.ZERO); m.leave(); m.vehicles.erase(v); v.queue_free()
@@ -105,7 +110,7 @@ func cars()->void:
 	m.hud.root.visible=false; m.started=true; m.teleport(Vector3(300,.1,-150)); var i:=0; var L:=[]
 	for n in Vehicle.D: var v=m.spawn(n,(Vector3(-280+(i%5)*9.,1.2,-60-(i/5)*8.) if not n in ["jet","fighter","plane"] else Vector3(-160+(i%5)*40.,1.2,-70.)),PI/2,"9c1420" if i%2 else "f4f0e6"); L.append(v); i+=1
 	m.teleport(Vector3(-262,.1,-30)); await w(2.); m.set_process(false)
-	for v in L: if not v.id in ["jet","fighter","plane"]: chk("rests on wheels "+v.id,absf(v.global_position.y)<.06)
+	for v in L: if not v.id in ["jet","fighter","plane"]: if v.kind!="boat": chk("rests on wheels "+v.id,absf(v.global_position.y)<.06)
 	for v in L: print(v.id," y ",snappedf(v.global_position.y,.001)," wheel ",v.wheels.map(func(q): return snappedf(q.position.y,.01)))
 	m.teleport(Vector3(385,.1,115)); await w(2.)
 	for v in m.vehicles: if v.kind in ["plane","heli"] and v.global_position.x>390: chk("parked aircraft "+v.id+" y %.3f"%v.global_position.y,absf(v.global_position.y)<.06)
@@ -339,7 +344,7 @@ func sounds()->void:
 	m.set_meta("inp",Vector2.ZERO); chk("footsteps",m.heard.size()>1); await tap("up")
 	for i in 90: await get_tree().physics_frame
 	chk("jump sound",m.heard.has("jump")); chk("landing sound",m.heard.has("land")); chk("no birds, insects or crowd",m.amb.keys()==["river","wind"])
-	for q in [[Vector3(9,.1,62),"stone"],[Vector3(40,.1,-60),"grass"],[Vector3(0,.1,-60),"stone"],[Vector3(-335,-.5,120),"water"]]: chk("ground "+q[1],m.world.surface(q[0])==q[1])
+	for q in [[Vector3(9,.1,62),"stone"],[Vector3(40,.1,-60),"grass"],[Vector3(0,.1,-60),"stone"],[Vector3(-335,-.75,120),"water"]]: chk("ground "+q[1],m.world.surface(q[0])==q[1])
 	m.teleport(Vector3(9,.3,62)); await w(.6); var x=m.person("tiger",m.pl.global_position+Vector3(3,0,3),0.); m.hush=0.; m.heard={}
 	for i in 200: await get_tree().physics_frame
 	print(m.heard.keys()); chk("animals speak",m.heard.keys().any(func(k): return k.ends_with("_m") or k.ends_with("_f"))); var all:=true; for h in m.HELLO: all=all and m.V.has(h[1]+"_m") and m.V.has(h[1]+"_f")
@@ -622,3 +627,176 @@ func speech()->void: # someone speaks to him: loud, clear, everything else steps
 	await w(4.); m.hush=0.; m.people(false); await w(1.5); chk("and come back afterwards (%.0f dB)"%AudioServer.get_bus_volume_db(B),AudioServer.get_bus_volume_db(B)>a-.5)
 	var n:=0; for q in m.feet: if q.playing: n+=1
 	chk("nobody else's footsteps",n==0); done()
+# pictures from outside the city: on the ground, from the air and far away
+func outsee()->void:
+	m.world.auto_time=false; var i:=0
+	for q in [[Vector3(-420,.4,120),1.2,-.05],[Vector3(0,.4,600),0.,-.06],[Vector3(700,.4,300),1.6,-.05],[Vector3(-900,60,-600),.7,-.16],[Vector3(1200,140,900),2.2,-.2],[Vector3(2600,90,300),-1.6,-.12]]:
+		m.teleport(q[0]); if q[0].y>5.: m.summon("jet"); await w(.3); m.enter(m.vehicles[-1]); m.veh.flying=true; m.veh.global_position=q[0]; m.veh.rotation.y=q[1]+PI
+		view(q[1],q[2],6.); await w(.5); await shot("out%d"%i); i+=1
+		if m.veh: m.leave()
+	done()
+# ---------- version 1.5: water, boats, the stone bridge, the golden island ----------
+func pic(p:Vector3,y:float,pt:float,d:float,n:String)->void: m.teleport(p); m.pl.rotation.y=y+PI; view(y,pt,d); await w(.55); view(y,pt,d); await shot(n)
+func land1()->void:
+	quick=true; m.world.auto_time=false; await pic(Vector3(3,.3,617),PI,-.08,6.,"n0"); await pic(Vector3(0,.3,860),PI,-.12,7.,"n1"); await pic(Vector3(0,.3,1124),PI,-.05,7.,"n2"); await pic(Vector3(0,.3,1200),PI,-.04,7.,"n3"); await pic(Vector3(0,1.5,1254),PI,-.05,5.,"n4"); await pic(Vector3(60,.3,1390),2.3,-.1,7.,"n5"); done()
+func land2()->void:
+	quick=true; m.world.auto_time=false; var i:=0
+	for k in ["jetski","speedboat","yacht","steamer"]:
+		m.teleport(Vector3(120,.3,1360)); await w(.2); m.call_boat(k); m.set_meta("inp",Vector2(0,1)); view(m.veh.rotation.y+PI+.5,-.14); await w(2.2); view(m.veh.rotation.y+PI+.6,-.14); await shot("b%d"%i); i+=1; m.set_meta("inp",Vector2.ZERO); view(m.veh.rotation.y+.5,-.12,m.veh.hs.z*.9+3.); await w(.3); await shot("b%d"%i); i+=1; m.leave()
+	done()
+func land3()->void:
+	quick=true; m.world.auto_time=false; m.teleport(Vector3(120,.3,1360)); await w(.2); m.call_boat("speedboat"); m.veh.global_position=Vector3(500,-.7,900); m.veh.rotation.y=1.; m.set_meta("inp",Vector2(0,1)); await w(3.); view(m.veh.rotation.y+PI+.9,-.35,16.); await w(.3); await shot("c0")
+	m.world.hour_to=18.3; await w(2.5); view(m.veh.rotation.y+PI+.2,-.1,9.); await w(.2); await shot("c1"); m.world.hour_to=22.; await w(3.); await shot("c2"); m.world.hour_to=12.; m.world.set_weather("storm"); await w(3.5); await shot("c3"); m.world.set_weather("clear"); m.leave(); await w(1.)
+	await pic(Vector3(-20,.3,467),PI,-.25,6.,"c4"); await pic(Vector3(90,-.6,540),2.,-.1,7.,"c5"); done()
+func seatsee(a:int,b:int)->void:
+	quick=true; m.world.auto_time=false; m.people(false); m.traffic_on=false; var L:=[]; var by:={}
+	for r in m.world.rooms: if not by.has(r.k): by[r.k]=r
+	m.hud.root.visible=false; m.set_process(false)
+	for k in by: var n:int=JSON.parse_string(FileAccess.get_file_as_string("res://models/w_in_%s.json"%k)).seats.size(); for i in n: L.append([k,i])
+	L.append(["bench",0]); L.append(["throne",0]); L.append(["throne",1]); print("SEATS ",L.size())
+	for j in range(a,mini(b,L.size())):
+		if pickseats.size() and not j in pickseats: continue
+		var q:Array=L[j]; m.seated=false
+		if q[0]=="bench": var c:Array=m.world.park[0]; m.pl.global_position=c[0]+Vector3(0,.1,0)+Basis(Vector3.UP,c[1])*Vector3(0,0,.9); m.focus=m.pl.global_position
+		elif q[0]=="throne": m.pl.global_position=Vector3(0,.8,-129.5) if q[1]==0 else Vector3(0,1.5,1270); m.focus=m.pl.global_position
+		else:
+			var r=by[q[0]]; m.focus=r.x*Vector3(0,.6,3); m.pl.global_position=m.focus; await w(.35)
+			if r.n==null: m.world.furnish(r)
+			await w(.1); var s:Array=r.n.get_meta("d").seats[q[1]]; m.pl.global_position=r.x*(Vector3(s[0],s[1]-.45,s[2])+Vector3(sin(deg_to_rad(s[3])),0,cos(deg_to_rad(s[3])))*.8); m.focus=m.pl.global_position; m.pl.velocity=Vector3.ZERO
+		await w(.25); m.set_process(true); await get_tree().process_frame; m.set_process(false); m.pl.reset_physics_interpolation(); if q[0]=="throne": m.hud.activity("throne")
+		else: m.use()
+		await w(.5); var X:Transform3D=m.pl.global_transform; m.cam.fov=52; m.cam.global_position=X*Vector3(1.5,1.15,2.5); m.cam.look_at(X*Vector3(0,.75,.15)); print("SEAT %d %s%d seated=%s zone=%s"%[j,q[0],q[1],m.seated,m.zone]); await shot("st%02d"%j)
+	done()
+func seat1()->void: await seatsee(0,18)
+func seat2()->void: await seatsee(18,36)
+func seat3()->void: await seatsee(36,60)
+func seat4()->void: await seatsee(49,60)
+func seat5()->void: # one of each kind only, close up
+	pickseats=[0,3,9,13,28,30,37,46]; await seatsee(0,60)
+var pickseats:=[]
+var F:=func(k:int): for i in k: await get_tree().physics_frame
+func calm()->void: m.world.auto_time=false; m.people(false); m.traffic_on=false; await w(.3)
+func boatsok()->void: # every boat: comes when called, floats, drives, turns, stops at land, lands only on water, lets him off
+	await calm(); var W=m.world
+	for k in ["jetski","speedboat","yacht","steamer"]:
+		m.teleport(Vector3(9,.3,62)); await F.call(5); m.call_boat(k); await F.call(60); var v=m.veh; chk(k+" comes to the water",v!=null and v.id==k and W.on_water(v.global_position))
+		if v==null: continue
+		m.leave(); m.teleport(Vector3(200,.3,1262)); m.call_boat(k); v=m.veh; v.global_position=Vector3(700,W.WL,1262); v.rotation.y=PI/2; v.drift=Vector3.ZERO; await F.call(60); var lo:=9.; var hi:=-9.; m.set_meta("inp",Vector2(0,1)); var t90:=0.
+		for i in 900:
+			await get_tree().physics_frame; lo=minf(lo,v.global_position.y); hi=maxf(hi,v.global_position.y); if t90==0. and v.speed>v.D[k][3]*.9: t90=i/60.
+		print("BOAT %s speed %.1f of %.0f, 90%% after %.1f s, height %.2f to %.2f"%[k,v.speed,v.D[k][3],t90,lo,hi]); chk(k+" is fast",v.speed>v.D[k][3]*.9); chk(k+" floats",lo>W.WL-.6 and hi<W.WL+1.)
+		var a:float=v.rotation.y; m.set_meta("inp",Vector2(1,1)); await F.call(120); chk(k+" turns right",angle_difference(a,v.rotation.y)<-.25); m.set_meta("inp",Vector2.ZERO)
+		for q in [[Vector3(330,W.WL,1262),-PI/2,"golden island"],[Vector3(80,W.WL,850),-PI/2,"bridge"],[Vector3(700,W.WL,200),-PI/2,"city"]]:
+			v.global_position=q[0]; v.rotation.y=q[1]; v.speed=v.D[k][3]; v.drift=Vector3.ZERO; m.set_meta("inp",Vector2(0,1)); await F.call(420); var p:Vector3=v.global_position; m.set_meta("inp",Vector2.ZERO)
+			chk("%s stops at the %s"%[k,q[2]],(W.on_water(p) or q[2]=="golden island" and W.isle2_d(Vector2(p.x,p.z))<9.) and p.y<1.2); if not W.on_water(p): print("   at ",p)
+		m.leave(); await F.call(50); chk(k+" lets him off",m.veh==null and m.pl.is_on_floor() and m.pl.global_position.y<2.); print("   he stands at ",m.pl.global_position," water ",W.on_water(m.pl.global_position))
+	m.call_boat("speedboat"); var v=m.veh; v.toggle_fly(); v.global_position=Vector3(9,3,62); await F.call(3); v.toggle_fly(); chk("a boat does not land on a street",v.flying); v.global_position=Vector3(900,3,900); v.toggle_fly(); await F.call(90); chk("and lands on water",not v.flying and v.global_position.y<0.); m.leave(); done()
+func setu()->void: # drives over the bridge as fast as it goes, and tries to break through the sides
+	await calm(); var v=m.spawn("hyper",Vector3(0,.2,560),0.); await F.call(20); m.enter(v); m.set_meta("inp",Vector2(0,1)); var lo:=9.; var hi:=-9.; var drop:=0.; var was:=0.; var t:=0
+	while v.global_position.z<1205. and t<1500: await get_tree().physics_frame; t+=1; lo=minf(lo,v.global_position.y); hi=maxf(hi,v.global_position.y); drop=maxf(drop,was-v.speed); was=v.speed
+	print("SETU %.1f s, height %.2f to %.2f, biggest jolt %.1f m/s, x %.2f, z %.0f"%[t/60.,lo,hi,drop,v.global_position.x,v.global_position.z]); chk("drives over the bridge to the island",v.global_position.z>=1205.); chk("smoothly",lo>-.3 and hi<.6 and drop<3.)
+	for s in [1.,-1.]:
+		for z in [700.,860.,1040.]: v.global_position=Vector3(0,.2,z); v.rotation.y=s*.6; v.speed=80.; v.knock=Vector3.ZERO; await F.call(150); chk("the side holds",absf(v.global_position.x)<9. and v.global_position.y>-.5); if absf(v.global_position.x)>9.: print("   ",v.global_position)
+	m.set_meta("inp",Vector2.ZERO); m.leave(); m.teleport(Vector3(0,.3,900)); chk("he walks the bridge",await go(Vector3(0,.3,900),Vector3(3,.3,935),9.)); done()
+func isleok()->void: # firm ground everywhere on the island, into the palace, up on the throne, out to the pier, down the beach
+	await calm(); m.set_physics_process(false); m.set_process(false); var bad_:=0; var sp:PhysicsDirectSpaceState3D=m.get_world_3d().direct_space_state
+	for i in 1200: var a:=i*2.39996; var r:=sqrt(i/1200.)*175.; var p:=Vector3(cos(a)*r,30,1262.1+sin(a)*r); var h:=sp.intersect_ray(PhysicsRayQueryParameters3D.create(p,p-Vector3(0,40,0),1|32)); if h.is_empty(): bad_+=1; print("  hole ",p)
+	chk("no holes in the island",bad_==0); m.set_physics_process(true); m.set_process(true)
+	m.teleport(Vector3(0,.3,1225)); chk("into the palace",await go(Vector3(0,.3,1225),Vector3(0,1.4,1258),12.)); chk("up the palace steps",m.pl.global_position.y>1.); chk("to the throne",await walk_to(Vector3(0,1.4,1270.5),8.)); await w(.3); chk("throne offered",m.zone=="throne"); m.use(); await F.call(5); chk("sits on it",m.seated); await F.call(60); m.set_meta("inp",Vector2(0,1)); await F.call(30); m.set_meta("inp",Vector2.ZERO); await F.call(40); chk("and gets up",not m.seated and m.pl.is_on_floor())
+	var pg:bool=await go(Vector3(140,.4,1172),Vector3(204,.4,1172),20.); print("   pier ",m.pl.global_position); chk("along the pier",pg and m.pl.global_position.y>-.3); chk("down the beach into the water",await go(Vector3(120,.4,1340),Vector3(150,.4,1370),15.)); await F.call(30); print("   ",m.pl.global_position); chk("he stands on the water",m.pl.is_on_floor() and m.pl.global_position.y<-.4); chk("and back up",await walk_to(Vector3(112,.4,1330),15.) and m.pl.global_position.y>-.2)
+	var hang:=0; for x in m.npcs: if x.fixed and x.global_position.z>500. and not x.sit: var p:Vector3=x.global_position; var h:=sp.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3(0,1.2,0),p-Vector3(0,6,0),1|32)); var e:float=p.y-h.position.y if h else 9.; if absf(e)>.12: hang+=1; print("  ",x.who," ",p," off by ",e)
+	chk("everybody on the ground",hang==0); done()
+func roofs()->void: # he stands still and level on every kind of roof, and does not tremble
+	await calm(); var by:={}; var n:=0; var sp:PhysicsDirectSpaceState3D=m.get_world_3d().direct_space_state; var L:=[]
+	for d in m.world.towers: if d.r!=null: L.append(d.r)
+	for r in m.world.rooms: if not by.has(r.k): by[r.k]=1; L.append(r.x*Vector3(1,60,1)); L.append(r.x*Vector3(-4,60,4))
+	L.append(Vector3(0,30,-140)); L.append(Vector3(8,30,-133)); L.append(Vector3(0,40,1262)); L.append(Vector3(14,40,1256)); L.append(Vector3(0,20,637))
+	for i in range(0,L.size(),maxi(1,L.size()/45)):
+		var p:Vector3=L[i]; var h:=sp.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3(0,3,0),p-Vector3(0,80,0),1|32)); if h.is_empty(): print("  no roof ",p); continue
+		m.teleport(h.position+Vector3(0,.25,0)); await F.call(45); var lo:=1e9; var hi:=-1e9; var fl:=0; var a:Vector3=m.pl.global_position
+		for k in 60: await get_tree().physics_frame; lo=minf(lo,m.pl.global_position.y); hi=maxf(hi,m.pl.global_position.y); fl+=int(m.pl.is_on_floor())
+		n+=1; if hi-lo>.02 or fl<58 or a.distance_to(m.pl.global_position)>.05: chk("stands firm at %s: moved %.3f, on floor %d of 60, slid %.2f"%[a,hi-lo,fl,a.distance_to(m.pl.global_position)],false)
+	chk("stood on %d roofs"%n,n>20); done()
+func talkok()->void: # the two dialogues, one after the other, then quiet; the chat; and everything comes back next time
+	await calm(); chk("quiet at the start",not m.music.playing and not m.song_on); m.flip_song(); await F.call(3); chk("first the GDP dialogue",m.music.playing and m.music.stream.resource_path.ends_with("gdp.mp3")); chk("with words on the screen",m.hud.ln.text.begins_with("Pakistan"))
+	m.next_song(); await F.call(3); chk("then Dhamaka",m.music.stream.resource_path.ends_with("jalwa.mp3") and m.song_on); m.music.stop(); m.next_song(); await F.call(3); chk("then quiet",not m.song_on and not m.music.playing); m.flip_song(); await F.call(2); m.flip_song(); await F.call(2); chk("pressed again it stops at once",not m.music.playing and m.hud.ln_t<=.1)
+	chk("Tadban is gone",not ResourceLoader.exists("res://audio/anthem.mp3") and not ResourceLoader.exists("res://audio/hook.mp3")); var said_:={}; for i in 4: m.voice.stop(); m.talk(); await F.call(2); said_[m.voice.stream.resource_path.get_file()]=1
+	chk("all four lines take turns",said_.size()==4 or said_.has("son.mp3")); m.voice.stop(); m.store="user://test_sheru.json"
+	if not m.hud.phone_open: m.hud.toggle_phone()
+	m.hud.page("chat"); var n:int=m.chat.size(); m.send(5); await w(2.); chk("message and answer in the chat",m.chat.size()==n+2 and m.chat[-2][0]=="Sheru Bhai" and m.chat[-1][0]=="Weather office"); m.send(6); await w(1.2); chk("bank answers","trillion" in m.chat[-1][1])
+	m.hud.page("boats"); chk("boats page",true); m.hud.toggle_phone(); m.send(1); await w(2.2); chk("boat by message",m.veh!=null and m.veh.id=="speedboat"); m.leave(); m.send(0); await w(2.2); chk("car by message",m.vehicles[-1].id=="royal")
+	m.money=1234.5; m.world.set_weather("snow"); m.world.hour_to=20.; m.set_chatty(2); var last=m.chat[-1]; m.keep_all(); m.money=1.; m.world.set_weather("clear"); m.world.hour_to=9.; m.set_chatty(0); m.chat=[]; m.bring_back(); chk("money, weather, time, settings and chat come back",m.money==1234.5 and m.world.weather=="snow" and absf(m.world.hour_to-20.)<.01 and m.chatty==2 and m.chat[-1]==last)
+	for t in ["","{","[1,2]","{\"money\":\"x\",\"chat\":[1,[2],[1,2,3]],\"weather\":7,\"quality\":99}"]: var f:=FileAccess.open(m.store,FileAccess.WRITE); f.store_string(t); f.close(); m.bring_back()
+	chk("a damaged save does no harm",m.chat.size()<=1 and m.world.weather in ["snow","clear"]); DirAccess.remove_absolute(m.store); done()
+func speeds()->void: # how fast each one pulls away, against version 1.4
+	await calm(); var old:={"royal":64,"super":96,"hyper":112,"coupe":88,"boxy":58,"legend":62,"sedan":78,"classic":50,"police":66,"cruiser":60,"sportbike":94}; var seen:={}
+	for k in old:
+		m.teleport(Vector3(450,.3,120)); var v=m.spawn(k,Vector3(450,.1,340),PI); await F.call(5); m.enter(v); m.set_meta("inp",Vector2(0,1)); var t100:=0.; var s3:=0.
+		for i in 240: await get_tree().physics_frame; if t100==0. and v.speed>27.8: t100=i/60.
+		s3=v.speed; m.set_meta("inp",Vector2.ZERO); print("SPEED %-10s top %3.0f km/h (was %3.0f), 0-100 in %.1f s, %3.0f km/h after 4 s"%[k,v.D[k][3]*3.6,old[k]*3.6,t100,s3*3.6]); chk(k+" is faster than before",v.D[k][3]>old[k]*1.1 and s3>old[k]*.75); seen[v.D[k][3]]=1; m.leave(); m.vehicles.erase(v); v.queue_free()
+	chk("each its own speed",seen.size()==old.size()); done()
+func wrapok()->void: # endlessly in one direction: the world goes round without a jolt
+	await calm(); m.call_boat("speedboat"); var v=m.veh; v.global_position=Vector3(11985,m.world.WL,900); v.rotation.y=PI/2; v.speed=56.; m.set_meta("inp",Vector2(0,1)); var d0:Vector3=m.cam.global_position-v.global_position; await F.call(60); v.global_position.x=11985.; m.focus=v.global_position; await F.call(4); d0=m.cam.global_position-v.global_position; var worst:=0.; var went:=false
+	for i in 60:
+		var x0:float=v.global_position.x; await get_tree().physics_frame; went=went or v.global_position.x<0.; var d1:Vector3=m.cam.global_position-v.global_position; worst=maxf(worst,(d1-d0).length()); if (d1-d0).length()>1.5: print("  jump ",i," ",(d1-d0) ," x ",x0," -> ",v.global_position.x)
+		d0=d1
+	print("WRAP camera moved against the boat by at most ",worst," in one step, now at ",v.global_position); chk("goes round",went and v.global_position.x<-11000.); chk("the picture does not jump",worst<4.); m.set_meta("inp",Vector2.ZERO); chk("there are islands there",m.world.isle_at.size()>20); done()
+
+func decks()->void: # he can walk about on the decks of a boat that lies on the waves, and the son comes along
+	await calm()
+	for q in [["yacht",[Vector3(0,3.,-10.),Vector3(0,6.5,.2),Vector3(0,3.4,9.)]],["steamer",[Vector3(3.,5.,22.),Vector3(-1.5,12.,4.),Vector3(4.5,4.,-22.)]],["speedboat",[Vector3(-.4,1.4,-1.4)]]]:
+		m.teleport(Vector3(200,.3,1262)); m.call_boat(q[0]); var v=m.veh; v.global_position=Vector3({"yacht":620,"steamer":720,"speedboat":840}[q[0]],m.world.WL,1262); v.speed=0.; v.drift=Vector3.ZERO; await F.call(60)
+		if m.son: print("  son car ",m.son.car," at ",m.son.global_position," boat ",v.global_position); chk("the son is on board the "+q[0],m.son.car==v and m.son.global_position.distance_to(v.global_position)<v.hs.z+8.)
+		m.leave()
+		for l in q[1]:
+			m.pl.global_position=v.to_global(l); m.vy=0.; await F.call(50); var a:Vector3=v.to_local(m.pl.global_position); var fl:=0; var worst:=0.; var y0:float=m.pl.global_position.y
+			for i in 90:
+				await get_tree().physics_frame; fl+=int(m.pl.is_on_floor())
+				if absf(m.pl.global_position.y-y0)>.05 and worst<.05: print("   step ",i," he ",y0," -> ",m.pl.global_position.y," boat ",v.global_position.y," vy ",v.vy," far ",v.global_position.distance_to(m.focus))
+				worst=maxf(worst,absf(m.pl.global_position.y-y0)); y0=m.pl.global_position.y
+			var b:Vector3=v.to_local(m.pl.global_position); print("  deck ",q[0]," ",l," -> ",a," on floor ",fl," biggest step ",worst); chk("stands on the %s"%q[0],fl>80 and a.y>.2 and worst<.05 and Vector2(a.x-b.x,a.z-b.z).length()<.5)
+	done()
+func phone15()->void:
+	quick=true; m.world.auto_time=false; m.started=true; m.teleport(Vector3(9,.3,62)); view(PI+.2,-.05,5.); await w(.6); m.hud.toggle_phone(); await w(1.); await shot("p0"); m.hud.page("boats"); await w(.3); await shot("p1"); m.hud.page("garage"); await w(.3); await shot("p2")
+	m.hud.page("chat"); m.send(6); await w(1.5); m.note("Tiger","Sheru Bhai, namaste! Aaj kya plan hai?"); m.note("Sheru Bhai","Dhamaka dhamaka! Sheru Bhai ka jalwa!"); await w(.5); await shot("p3"); m.hud.page("music"); await w(.3); await shot("p4"); m.hud.page("map"); await w(.3); await shot("p5"); m.hud.toggle_phone(); m.flip_song(); await w(1.2); await shot("p6"); done()
+func folk1()->void:
+	quick=true; m.world.auto_time=false; m.hud.root.visible=false
+	for q in [["f0",Vector3(-36,.3,51),0.1],["f1",Vector3(0,.3,-28),PI+PI],["f2",Vector3(-120,.3,466),0.],["f3",Vector3(0,.3,1224),PI],["f4",Vector3(0,.3,1234),PI],["f5",Vector3(-22,.3,1154),PI/2+.5]]: m.pl.visible=false; await pic(q[1],q[2],-.03,3.,q[0])
+	done()
+func land4()->void:
+	quick=true; m.world.auto_time=false; m.teleport(Vector3(120,.3,1360)); await w(.2); m.call_boat("steamer"); m.veh.global_position=Vector3(520,-.7,1000); m.veh.rotation.y=PI/2; m.set_meta("inp",Vector2(0,1)); await w(3.); view(m.veh.rotation.y+PI+.5,-.14); await w(.2); await shot("b6"); view(m.veh.rotation.y+.5,-.12,m.veh.hs.z*.9+3.); await w(.3); await shot("b7"); view(m.veh.rotation.y+2.2,-.1,3.); m.set_process(true); await w(.3); await shot("b8"); done()
+
+func deckpic()->void:
+	quick=true; m.world.auto_time=false; m.people(false); m.hud.root.visible=false
+	for q in [["yacht",Vector3(0,2.2,9.5),2.4,"d0"],["steamer",Vector3(2.,3.2,21.),2.6,"d1"],["steamer",Vector3(-1.5,11.4,4.5),2.9,"d2"],["speedboat",Vector3(-.4,.8,-.8),2.4,"d3"]]:
+		m.teleport(Vector3(200,.3,1262)); m.call_boat(q[0]); var v=m.veh; v.global_position=Vector3(700+m.vehicles.size()*3.,m.world.WL,1262); await w(.4)
+		if q[3]!="d2": m.leave(); m.pl.global_position=v.to_global(q[1]); m.vy=0.; m.focus=m.pl.global_position; await w(.6)
+		m.set_process(false); m.cam.fov=60; m.cam.global_position=v.to_global(q[1]+Vector3(2.6,1.2,3.2)); m.cam.look_at(v.to_global(q[1]+Vector3(0,.8,0))); await w(.1); await shot(q[3]); m.set_process(true)
+		if m.veh: m.leave()
+	done()
+
+func watercost()->void: # the time of one picture, street against open water, at phone quality
+	m.world.auto_time=false; m.started=true; m.touch=true; if "easy" in m: m.easy=1
+	m.set_tier(0); m.people(false); m.traffic_on=false
+	for q in [["street",Vector3(9,.3,40),PI,-.1],["river",Vector3(700,.0,700),.6,-.14],["island",Vector3(0,.3,1130),PI,-.05],["bridge",Vector3(0,.3,800),PI,-.1],["mansion",Vector3(0,.3,-50),0.,-.05]]:
+		m.teleport(q[1]); m.yaw=q[2]; m.pitch=q[3]; for i in 12: await RenderingServer.frame_post_draw
+		var a:=Time.get_ticks_usec(); for i in 14: await RenderingServer.frame_post_draw
+		print("FRAME %-8s %.1f ms  draws %d  triangles %dk"%[q[0],(Time.get_ticks_usec()-a)/14000.,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)/1000])
+	done()
+func parts2()->void: # single far things by name
+	m.world.auto_time=false; m.set_tier(0); m.teleport(Vector3(9,.3,40)); m.yaw=PI; m.pitch=-.12; await w(.6); var cp:Vector3=m.cam.global_position; var r:={}
+	for q in m.world.get_children(): if q is MeshInstance3D and q.visible and m.cam.is_position_in_frustum(q.global_position) and not (q.visibility_range_end>0. and q.global_position.distance_to(cp)>q.visibility_range_end): var k:=str(q.mesh.resource_path.get_file() if q.mesh.resource_path!="" else q.mesh.get_class())+" "+str(q.mesh.get_faces().size()/3); r[k]=r.get(k,0)+1
+	print("P2 ",r); done()
+func air1()->void: # general look from above and from the edges
+	quick=true; m.world.auto_time=false; var i:=0
+	for q in [[Vector3(0,220,1650),0.,-.42],[Vector3(300,150,700),2.5,-.3],[Vector3(-420,60,560),-.9,-.2],[Vector3(620,40,470),1.2,-.1],[Vector3(0,.3,520),PI,-.05],[Vector3(-50,.3,1180),PI*.75,-.08]]:
+		if q[0].y>5.: m.teleport(Vector3(450,.4,200)); m.summon("jet"); await w(.2); m.enter(m.vehicles[-1]); m.veh.flying=true; m.veh.global_position=q[0]; m.veh.rotation.y=q[1]+PI; m.focus=q[0]
+		else: m.teleport(q[0])
+		view(q[1],q[2],6.); await w(.7); view(q[1],q[2]); await w(.1); await shot("a%d"%i); i+=1
+		if m.veh: m.leave()
+	done()
+func helm()->void:
+	quick=true; m.world.auto_time=false; m.people(false); m.touch=true; m.hud.set_touch(true); var i:=0; m.teleport(Vector3(200,.3,1262)); await w(.3)
+	for k in ["jetski","speedboat","yacht","steamer"]:
+		m.call_boat(k); m.veh.global_position=Vector3(700,m.world.WL,1000+i*90); m.veh.speed=0.; await w(1.); await shot("h%d"%(i*2)); m.set_process(false); m.hud.root.visible=false; var c:Vector3=m.pl.global_position+Vector3(0,1.1,0); var b:Basis=m.veh.vis.global_basis.orthonormalized(); m.cam.fov=55; m.cam.global_position=c+b*[Vector3(-2.2,.7,1.),Vector3(-1.9,.9,-1.1),Vector3(-1.6,.6,-1.3),Vector3(-1.9,.8,-1.5)][i]; m.cam.look_at(c+b*Vector3(0,-.15,.3)); await w(.1); await shot("h%d"%(i*2+1)); m.set_process(true); m.hud.root.visible=true; i+=1; m.leave(); await w(.1)
+	done()

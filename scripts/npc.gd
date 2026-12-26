@@ -1,6 +1,6 @@
 class_name Npc extends CharacterBody3D
 ## Citizens and Jungle Police.
-var m; var c:Chara; var who:=""; var cop:=false; var fam:=false; var state:="walk"; var t:=0.; var blk:=Vector2i.ZERO; var u:=0.; var dir:=1.; var sp:=1.4; var dead:=false; var fly:=Vector3.ZERO; var home:=Vector3.ZERO; var face:=0.; var cd:=0.; var greeted:=0.; var follow:=false; var fixed:=false; var skip:=0; var sit:=false; var acc:=0.
+var m; var c:Chara; var who:=""; var cop:=false; var fam:=false; var state:="walk"; var t:=0.; var blk:=Vector2i.ZERO; var u:=0.; var dir:=1.; var sp:=1.4; var dead:=false; var fly:=Vector3.ZERO; var home:=Vector3.ZERO; var face:=0.; var cd:=0.; var greeted:=0.; var follow:=false; var fixed:=false; var skip:=0; var sit:=false; var acc:=0.; var mood:=""
 func setup(mm,n:String)->Npc:
 	m=mm; who=n; cop=n.begins_with("pol_"); c=Chara.new(); add_child(c); c.setup(m.world,n); c.mesh.visibility_range_end=[110.,140.,170.][m.tier]; collision_layer=2; collision_mask=1|32; sp=randf_range(1.2,1.9)
 	var cs:=CollisionShape3D.new(); var k:=CapsuleShape3D.new(); k.radius=.42; k.height=1.9*c.sc+.1; cs.shape=k; cs.position.y=k.height/2.; add_child(cs)
@@ -22,6 +22,7 @@ func _physics_process(dt:float)->void:
 		c.rotation.x=lerpf(c.rotation.x,-PI/2,1-exp(-dt*8.)); c.position.y=lerpf(c.position.y,.22,dt*5.); c.animate(dt)
 		if t>7.: m.remove_npc(self)
 		return
+	if fixed and not cop and not fam and not follow and d>190.: return # too far to be seen
 	if d>14. and not cop and not fam: # nobody looks at people behind the camera: they take one long step instead of four short ones
 		if m.cam.is_position_behind(global_position):
 			lag+=dt; nap=(nap+1)%4
@@ -70,13 +71,14 @@ func _physics_process(dt:float)->void:
 	elif state=="flee":
 		pose="fear"
 		if d>45 or m.panic<=0: state="walk"; if not fixed: snap()
-	elif fixed: face=home.y; pose=["idle","talk","boss"][int(global_position.x*7.)%3 if not fam else 0]
+	elif fixed: face=home.y; pose=mood if mood!="" else ["idle","talk","boss"][int(global_position.x*7.)%3 if not fam else 0]
 	elif state=="walk": u+=dir*sp*dt; on_block(); c.spd=sp
 	c.pose=pose; rotation.y=lerp_angle(rotation.y,face,1-exp(-dt*7.)); limbs(dt,d)
+	if follow: c.position.y=lerpf(c.position.y,m.world.wave(global_position.x,global_position.z)-.05 if global_position.y<-.55 and m.world.on_water(global_position) else 0.,1.-exp(-dt*8.))
 # ---- riding with Papa ----
 var lag:=0.; var nap:=0
 var car; var got:=0.; var fallv:=0.; var dive:=false
-func board(v)->void: car=v; got=0.; collision_layer=0; collision_mask=0; velocity=Vector3.ZERO
+func board(v)->void: c.position.y=0.; car=v; got=0.; collision_layer=0; collision_mask=0; velocity=Vector3.ZERO
 func alight(v)->void:
 	car=null; c.ik.clear(); global_position=v.global_position-v.global_basis.x*(v.hs.x+.8)+Vector3(0,.3,0); rotation=Vector3(0,v.rotation.y,0); face=v.rotation.y; collision_layer=2; collision_mask=1|32; c.pose="idle"; reset_physics_interpolation(); fallv=v.vy*.5
 func limbs(dt:float,d:float)->void:

@@ -2,7 +2,7 @@
 Colour goes in the vertex colours, (roughness, metal) in the first UV, (light, paint) in the second."""
 import bpy,sys,os,numpy as np
 D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','models')
-T=dict(marble=('ddd3c0',.3,0),cream=('dcc9a6',.75,0),gold=('f5a21c',.28,.72),glassw=('141d28',.05,.3),roof=('7e3c26',.85,0),dark=('17171b',.55,0),red=('8c0f16',.8,0),wood=('5a351c',.7,0),stone=('7f7a70',.95,0),white=('f2f2f0',.5,0),leaf=('2f5a1c',.9,0),trunk=('66503a',.95,0),blue=('1b3a86',.5,0),flower=('d8306a',.8,0),floor=('d9cdb8',.12,0),green=('1a4d29',.7,0),water=('2a8a98',.04,0),glass=('0b1016',.04,.4),chrome=('d8dade',.12,1),seat=('6b3b20',.7,0),paint=('ffffff',.15,.2),glow=('ffdca0',.6,0),light=('fff4d8',.6,0),tail=('ff1c10',.5,0),blue_=('2040ff',.5,0),sofa=('cfc3ab',.85,0),linen=('f0e8d6',.85,0),teal=('1d5a5c',.85,0),navy=('1c2a52',.8,0),plant=('2f6a22',.8,0),screen=('5aa8ee',.3,0),parquet=('8d5a30',.35,0),tile=('e2d6c2',.14,0),plaster=('f1dfbf',.9,0),sage=('9aa88a',.9,0),brick=('8c4a34',.9,0),carpet=('7a1820',1.,0),steel=('a4a9b0',.28,.6))
+T=dict(rock1=('8f8676',.95,0),rock2=('a89e8a',.95,0),rock3=('6c665c',.95,0),saffron=('f27a14',.8,0),sand=('dcbf8a',.95,0),straw=('b08a48',.95,0),grass_=('4a7a2a',.95,0),marble=('ddd3c0',.3,0),cream=('dcc9a6',.75,0),gold=('f5a21c',.28,.72),glassw=('141d28',.05,.3),roof=('7e3c26',.85,0),dark=('17171b',.55,0),red=('8c0f16',.8,0),wood=('5a351c',.7,0),stone=('7f7a70',.95,0),white=('f2f2f0',.5,0),leaf=('2f5a1c',.9,0),trunk=('66503a',.95,0),blue=('1b3a86',.5,0),flower=('d8306a',.8,0),floor=('d9cdb8',.12,0),green=('1a4d29',.7,0),water=('2a8a98',.04,0),glass=('0b1016',.04,.4),chrome=('d8dade',.12,1),seat=('6b3b20',.7,0),paint=('ffffff',.15,.2),glow=('ffdca0',.6,0),light=('fff4d8',.6,0),tail=('ff1c10',.5,0),blue_=('2040ff',.5,0),sofa=('cfc3ab',.85,0),linen=('f0e8d6',.85,0),teal=('1d5a5c',.85,0),navy=('1c2a52',.8,0),plant=('2f6a22',.8,0),screen=('5aa8ee',.3,0),parquet=('8d5a30',.35,0),tile=('e2d6c2',.14,0),plaster=('f1dfbf',.9,0),sage=('9aa88a',.9,0),brick=('8c4a34',.9,0),carpet=('7a1820',1.,0),steel=('a4a9b0',.28,.6))
 LIT=dict(glow=1,light=2,tail=3,blue_=3,screen=1,parquet=4,floor=5,tile=5,brick=6,sofa=7,carpet=7,teal=7,navy=7,linen=0)
 def occl(me,mw,bv,rng):
     """soft corner shadows: how much of the room each corner of each face can see"""
@@ -22,7 +22,7 @@ def occl(me,mw,bv,rng):
     return out
 
 def run(n):
-    keep={'wall','shop','clear'}|({'leaf'} if n in('w_tree','w_bush') else set())|({'glass'} if n[:2]=='v_' and n not in('v_cruiser','v_sportbike') else set()); two=n=='w_palm'
+    keep={'wall','shop','clear'}|({'leaf'} if n in('w_tree','w_bush') else set())|({'glass'} if n[:2]=='v_' and n not in('v_cruiser','v_sportbike') else set()); two=n in('w_palm','w_isletop','w_light','w_arch')
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{D}/{n}.glb')
     F=bpy.data.materials.new('fusedleaf' if two else 'fused'); seen=set()
     for o in [o for o in bpy.data.objects if o.type=='MESH']:

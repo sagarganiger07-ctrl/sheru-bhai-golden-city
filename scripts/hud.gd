@@ -26,7 +26,7 @@ func start_ui()->void:
 	var v:=VBoxContainer.new(); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.offset_left=64; v.grow_vertical=2; v.add_theme_constant_override("separation",0); start_p.add_child(v)
 	var a:=lab("Sheru Bhai's",58,CR,true); a.add_theme_constant_override("line_spacing",-20); v.add_child(a); var b:=lab("Golden City",92,G,true); v.add_child(b); var c:=lab("Every car flies. Everyone salutes.\nThe weather asks for your permission.",22,Color("ead9b8")); v.add_child(c); var s:=Control.new(); s.custom_minimum_size.y=22; v.add_child(s)
 	var p:=btn("Loading...",press_play,34,true); p.custom_minimum_size=Vector2(240,76); p.size_flags_horizontal=0; v.add_child(p); start_p.set_meta("play",p)
-	var k:=lab("WASD move, mouse look, E enter, F fly, P phone, Q guns, M song" if not m.touch else "Left thumb moves, right side looks around",17,Color("c9b48c")); s=Control.new(); s.custom_minimum_size.y=10; v.add_child(s); v.add_child(k); k.set_meta("k",1)
+	var k:=lab("WASD move, mouse look, E enter, F fly, P phone, Q guns, M dialogues" if not m.touch else "Left thumb moves, right side looks around",17,Color("c9b48c")); s=Control.new(); s.custom_minimum_size.y=10; v.add_child(s); v.add_child(k); k.set_meta("k",1)
 # ---------- touch ----------
 func touch_ui()->void:
 	tl=Control.new(); tl.set_anchors_preset(Control.PRESET_FULL_RECT); tl.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(tl); tl.visible=false
@@ -107,7 +107,7 @@ func bubble(n,t:String)->void:
 	b.n=n; b.t=4.; b.l.text=t; b.l.reset_size()
 func _process(dt:float)->void:
 	if not m or not m.started: return
-	look_idle+=dt; unt=maxf(0,unt-dt*.7); tst_t-=dt; tst.modulate.a=clampf(tst_t*2.,0,1); ln_t-=dt; ln.modulate.a=clampf(ln_t*2.,0,1)
+	look_idle+=dt; unt=maxf(0,unt-dt*.7); tst_t-=dt; tst.modulate.a=clampf(tst_t*2.,0,1); ln_t-=dt; captions(dt); ln.modulate.a=clampf(ln_t*2.,0,1)
 	for b in bub:
 		b.t-=dt; var ok:bool=b.t>0 and is_instance_valid(b.n); if ok: var p:Vector3=b.n.get_global_transform_interpolated().origin+Vector3(0,2.45*b.n.c.sc,0); ok=not m.cam.is_position_behind(p); if ok: b.l.position=m.cam.unproject_position(p)-Vector2(b.l.size.x/2,b.l.size.y); b.l.modulate.a=clampf(b.t*3,0,1)
 		b.l.visible=ok
@@ -119,10 +119,17 @@ func _process(dt:float)->void:
 	var near:=false; if not m.veh: for v in m.vehicles: if v.global_position.distance_to(m.focus)-v.hs.z*.6<5.2: near=true; break
 	tb.use.visible=m.veh!=null or near or m.zone!=""; var h:=""
 	if m.zone!="" and not m.veh: h={"auction":"join the auction","chai":"drink chai","throne":"sit on the throne","lift":"take the lift","sit":"sit down"}[m.zone]; h=h.capitalize().left(1)+h.substr(1) if m.touch else "E: "+h
-	elif m.veh and not m.touch: h="W: go   Space: up   Shift: down   C: nitro   F: land   E: jump out" if m.veh.flying else "W: gas   S: brake   C: nitro   F: fly   H: horn   E: get out"
+	elif m.veh and not m.touch: h="W: go   Space: up   Shift: down   C: nitro   F: land   E: jump out" if m.veh.flying else "W: go   S: back   Space: brake   C: nitro   F: fly   E: get off" if m.veh.kind=="boat" else "W: gas   S: brake   C: nitro   F: fly   H: horn   E: get out"
 	elif near and not m.touch: h="E: get in"
 	hint.text=h if not phone_open else ""; ov_t-=dt; if stick!=stk_was[0] or sid!=stk_was[1]: stk_was=[stick,sid]; stk.queue_redraw()
 	if ov_t<=0.: ov_t=.066; ov.queue_redraw()
+func captions(dt:float)->void:
+	if cap.is_empty(): return
+	cap_t+=dt; var n:=0; for q in cap: n+=q.length()
+	var at:=cap_t/maxf(cap_len,.1)*n
+	for q in cap:
+		at-=q.length(); if at<0.: ln.text=q; ln_t=.6; return
+	cap=[]
 class Rbtn extends Control:
 	func hit(p:Vector2)->bool:
 		var q:=get_global_rect(); return q.grow(9.).has_point(p) if id=="gas" or id=="brk" else q.get_center().distance_to(p)<q.size.x*.56
@@ -186,18 +193,29 @@ class Overlay extends Control:
 	func _draw()->void:
 		var m=h.m; var W:=size.x; var H:=size.y
 		# map
-		var R:=84.; var c:=Vector2(24+R,22+R); var sc:=.62; var f:=Vector2(m.focus.x,m.focus.z); draw_circle(c,R+5,h.G); draw_circle(c,R,Color("35502c")); var cl:=func(p:Vector2)->Vector2: return p
-		var I:Rect2=m.world.IN; for e in [[I.position,Vector2(I.end.x,I.position.y)],[Vector2(I.end.x,I.position.y),I.end],[I.end,Vector2(I.position.x,I.end.y)],[Vector2(I.position.x,I.end.y),I.position]]:
-			var n:Vector2=((e[0]+e[1])/2-I.get_center()).normalized().snapped(Vector2.ONE)*29.; for k in 6: var o:Vector2=n*(k*.36+.05); seg(c,R,(e[0]+o*(1.) -f)*sc,(e[1]+o-f)*sc,Color("3a9db0"),7)
+		var R:=84.; var c:=Vector2(24+R,22+R); var sc:=.62; var f:=Vector2(m.focus.x,m.focus.z); draw_circle(c,R+5,h.G); draw_circle(c,R,Color("2a7f96")); var w=m.world; var green:=Color("35502c"); var dsc:=PackedVector2Array(); for i in 40: dsc.append(Vector2.from_angle(TAU*i/40.)*R)
+		var lands:=[]; for r in [w.IN,w.LAND[0],w.LAND[1]]: var e_:Vector2=r.end; var b_:Vector2=r.position; lands.append(PackedVector2Array([b_,Vector2(e_.x,b_.y),e_,Vector2(b_.x,e_.y)]))
+		var i2:=PackedVector2Array(); for i in 32: var q:=TAU*i/32.; i2.append(w.C2+Vector2.from_angle(q)*w.isle2_r(q))
+		lands.append(i2); for k in w.isle_at: var o=w.isle_at[k]; if o[0]!="ship": var ir:=30. if o[0]!="hill" else 85.; var pc:=PackedVector2Array(); for i in 12: pc.append(Vector2(o[1].position.x,o[1].position.z)+Vector2.from_angle(TAU*i/12.)*ir); lands.append(pc)
+		for i in lands.size():
+			var pg:PackedVector2Array=lands[i]; for j in pg.size(): pg[j]=(pg[j]-f)*sc
+			for part in Geometry2D.intersect_polygons(pg,dsc):
+				for j in part.size(): part[j]+=c
+				if part.size()>2: draw_colored_polygon(part,green if i<4 else Color("8f9a55"))
+		for q in [[Vector2(0,464),Vector2(0,522)],[Vector2(-304,210),Vector2(-362,210)],[Vector2(0,520),Vector2(0,632)]]: seg(c,R,(q[0]-f)*sc,(q[1]-f)*sc,Color("d9cdb2"),7)
+		seg(c,R,(Vector2(0,632)-f)*sc,(Vector2(0,1240)-f)*sc,Color("b9ad92"),9)
 		for i in 9: seg(c,R,(Vector2(-280+70*i,0)-f)*sc,(Vector2(-280+70*i,420)-f)*sc,Color("d9cdb2"),6)
 		for i in 7: seg(c,R,(Vector2(-280,70*i)-f)*sc,(Vector2(280,70*i)-f)*sc,Color("d9cdb2"),6)
 		seg(c,R,(Vector2(450,-200)-f)*sc,(Vector2(450,430)-f)*sc,Color("8c8c92"),13); seg(c,R,(Vector2(0,-60)-f)*sc,Vector2(0,0)*sc-f*sc,Color("d9cdb2"),6)
-		for q in [[Vector2(0,-122),h.G,9],[Vector2(105,105),Color("4a7cff"),6],[Vector2(-105,105),Color("ff5a7a"),6],[Vector2(405,110),Color.WHITE,6],[Vector2(21,14),Color("ff9a3c"),5]]: var p:Vector2=(q[0]-f)*sc; p=p.limit_length(R-6); draw_circle(c+p,q[2]+1.5,Color(0,0,0,.5)); draw_circle(c+p,q[2],q[1])
+		for q in [[Vector2(0,-122),h.G,9],[Vector2(105,105),Color("4a7cff"),6],[Vector2(-105,105),Color("ff5a7a"),6],[Vector2(405,110),Color.WHITE,6],[Vector2(21,14),Color("ff9a3c"),5],[Vector2(0,1262),h.G,8]]: var p:Vector2=(q[0]-f)*sc; p=p.limit_length(R-6); draw_circle(c+p,q[2]+1.5,Color(0,0,0,.5)); draw_circle(c+p,q[2],q[1])
 		for x in m.npcs: if x.cop and not x.dead and m.stars>0: var p:Vector2=(Vector2(x.global_position.x,x.global_position.z)-f)*sc; if p.length()<R: draw_circle(c+p,3.5,Color("ff3b30") if int(Time.get_ticks_msec()/220)%2 else Color("3b6bff"))
 		if m.race_i>=0 and m.race.size()>m.race_i: var p:Vector2=(Vector2(m.race[m.race_i].global_position.x,m.race[m.race_i].global_position.z)-f)*sc; draw_circle(c+p.limit_length(R-6),7,Color("ffe680"))
 		var a:float=-(m.veh.rotation.y if m.veh else m.pl.rotation.y); var pt:=PackedVector2Array(); for q in [Vector2(0,11),Vector2(8,-8),Vector2(0,-4),Vector2(-8,-8)]: pt.append(c+q.rotated(a))
 		draw_colored_polygon(pt,Color.WHITE); 
 		var hr:float=fposmod(m.world.hour,24.); T(Vector2(c.x,c.y+R+30),"%02d:%02d"%[int(hr),int(fmod(hr,1.)*60)],20,h.CR,1)
+		if not w.IN.grow(90.).has_point(f): # far from home: how far it is
+			var km:float=Vector2(0,-60).distance_to(f)/1000.; T(Vector2(c.x,c.y+R+52),"Home %.1f km"%km,17,h.G,1)
+		for v in m.vehicles: if v.kind=="boat" and v!=m.veh: var p:Vector2=(Vector2(v.global_position.x,v.global_position.z)-f)*sc; if p.length()<R-4.: draw_circle(c+p,4.5,Color(0,0,0,.5)); draw_circle(c+p,3.4,Color.WHITE)
 		# money and stars
 		T(Vector2(W-112,50),"$%.3f trillion"%m.money,30,h.G,2)
 		for i in 5: star(Vector2(W-128-i*34,82),14,Color("ffcf3f") if i<m.stars else Color(0,0,0,.35))
@@ -209,7 +227,7 @@ class Overlay extends Control:
 		else: T(Vector2(W-56,59),"P",24,h.INK,1); T(Vector2(W-56,116),"PHONE",18,h.CR,1)
 		var sb_:Rect2=h.song_box(); var on:bool=m.song_on; draw_style_box(h.sb(h.G if on else Color("20130a"),16,3),sb_); var ic:Color=h.INK if on else h.CR; var sc_:=sb_.get_center(); draw_circle(sc_+Vector2(-10,13),7,ic,true,-1,true); draw_circle(sc_+Vector2(12,8),7,ic,true,-1,true); draw_line(sc_+Vector2(-5,13),sc_+Vector2(-5,-16),ic,3.5,true); draw_line(sc_+Vector2(17,8),sc_+Vector2(17,-20),ic,3.5,true); draw_line(sc_+Vector2(-6,-14),sc_+Vector2(18,-19),ic,8,true)
 		if not on: draw_line(sc_+Vector2(-22,20),sc_+Vector2(24,-22),h.INK,7,true); draw_line(sc_+Vector2(-22,20),sc_+Vector2(24,-22),h.G,3.5,true)
-		if not m.touch: T(Vector2(W-56,sb_.end.y+20),"M: SONG",16,h.CR,1)
+		if not m.touch: T(Vector2(W-56,sb_.end.y+20),"M: PLAY",16,h.CR,1)
 		if h.unt>0: T(Vector2(W/2,178),"Bullets can't touch Sheru Bhai",22,Color(1,.85,.45,h.unt),1)
 		if m.gun_i>=0: var q:=Vector2(W/2,H/2); for d in [Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)]: draw_line(q+d*6,q+d*15,Color(0,0,0,.6),5); draw_line(q+d*6,q+d*15,Color.WHITE,2.5)
 		if m.gun_i>=0 and not m.touch: T(Vector2(W-24,H-28),m.GUNS[m.gun_i][0],24,h.CR,2)
@@ -257,9 +275,9 @@ func grid(items:Array,cols:=2,h:=62)->void:
 	for i in items: var b:=btn(i[0],i[1],19,i.size()>2 and i[2]); b.size_flags_horizontal=3; b.custom_minimum_size.y=h; b.clip_text=true; g.add_child(b)
 func page(n:String)->void:
 	for c in body.get_children(): body.remove_child(c); c.queue_free()
-	ttl.text={"home":"Sheru Phone","sky":"Time and sky","weather":"Weather","garage":"Garage","guns":"Golden guns","map":"Go to","music":"Sound and music","bank":"Bank","police":"Police","set":"Picture","city":"City control","lift":"Lift"}[n]; var w=m.world; var done:=func(): toggle_phone()
+	ttl.text={"home":"Sheru Phone","sky":"Time and sky","weather":"Weather","garage":"Garage","guns":"Golden guns","map":"Go to","music":"Sound","boats":"Boats","chat":"Chat","bank":"Bank","police":"Police","set":"Picture","city":"City control","lift":"Lift"}[n]; var w=m.world; var done:=func(): toggle_phone()
 	match n:
-		"home": grid([["Time",page.bind("sky"),true],["Weather",page.bind("weather"),true],["Garage",page.bind("garage"),true],["Guns",page.bind("guns"),true],["City control",page.bind("city"),true],["Go to",page.bind("map"),true],["Sky race",func(): toggle_phone(); m.start_race(),true],["Sound",page.bind("music"),true],["Bank",page.bind("bank")],["Police",page.bind("police")],["Picture",page.bind("set")]],2,84)
+		"home": grid([["Time",page.bind("sky"),true],["Weather",page.bind("weather"),true],["Garage",page.bind("garage"),true],["Boats",page.bind("boats"),true],["Chat",page.bind("chat"),true],["Guns",page.bind("guns"),true],["City control",page.bind("city"),true],["Go to",page.bind("map"),true],["Sky race",func(): toggle_phone(); m.start_race(),true],["Sound",page.bind("music"),true],["Bank",page.bind("bank")],["Police",page.bind("police")],["Picture",page.bind("set")]],2,84)
 		"sky":
 			body.add_child(lab("Slide to move the sun.",18)); var sl:=HSlider.new(); sl.min_value=0; sl.max_value=23.9; sl.step=.1; sl.value=fposmod(w.hour,24.); sl.custom_minimum_size.y=54; sl.focus_mode=Control.FOCUS_NONE; sl.value_changed.connect(func(x): w.hour=fposmod(w.hour,24.); w.hour_to=x); body.add_child(sl); var T:=func(h:float): w.hour=fposmod(w.hour,24.); w.hour_to=h if h>=w.hour-12. and h<=w.hour+12. else (h+24. if h<w.hour else h-24.); toast({6.7:"Good morning",12.:"Noon",17.6:"Golden evening",23.:"Night"}[h])
 			grid([["Morning",T.bind(6.7),true],["Noon",T.bind(12.),true],["Evening",T.bind(17.6),true],["Night",T.bind(23.),true]],2,100); grid([["Time runs: "+("on" if w.auto_time else "stopped"),func(): w.auto_time=not w.auto_time; page("sky")]],1)
@@ -267,8 +285,12 @@ func page(n:String)->void:
 			body.add_child(lab("Tap once. The clouds obey.",18)); var a:=[]; for q in [["Sunny","clear"],["Cloudy","cloudy"],["Rain","rain"],["Thunderstorm","storm"],["Fog","fog"],["Snow","snow"],["Rain of gold","gold"]]: a.append([q[0],func(): w.set_weather(q[1]); page("weather"),w.weather==q[1]])
 			grid(a,2,88)
 		"garage":
-			body.add_child(lab("Pick one. It arrives in front of you.",18)); var a:=[]; for k in Vehicle.D: if k!="police": a.append([Vehicle.D[k][0],func(): toggle_phone(); m.summon(k)])
-			grid(a,2,58); grid([["Solid gold: "+Vehicle.D.hyper[0],func(): toggle_phone(); m.summon("hyper",true),true],["Solid gold: "+Vehicle.D.sportbike[0],func(): toggle_phone(); m.summon("sportbike",true),true]],1,58)
+			body.add_child(lab("Pick one. It arrives in front of you.",18)); var a:=[]; for k in Vehicle.D: if k!="police" and Vehicle.D[k][1]!="boat": a.append([Vehicle.D[k][0]+"\n%d km/h"%int(Vehicle.D[k][3 if Vehicle.D[k][1] in ["car","bike"] else 4]*3.6),func(): toggle_phone(); m.summon(k)])
+			grid(a,2,74); grid([["Solid gold: "+Vehicle.D.hyper[0],func(): toggle_phone(); m.summon("hyper",true),true],["Solid gold: "+Vehicle.D.sportbike[0],func(): toggle_phone(); m.summon("sportbike",true),true]],1,58)
+		"boats":
+			body.add_child(lab("Pick one. It comes to the nearest water,\nand you stand at the wheel.",18)); var a:=[]; for k in Vehicle.D: if Vehicle.D[k][1]=="boat": a.append([Vehicle.D[k][0]+"\n%d km/h"%int(Vehicle.D[k][3]*3.6),func(): toggle_phone(); m.call_boat(k),true])
+			grid(a,2,96)
+		"chat": chat_page()
 		"guns":
 			var a:=[["Hands free",func(): m.select_gun(-1); toggle_phone()]]; for i in m.GUNS.size(): a.append([m.GUNS[i][0],func(): m.select_gun(i); toggle_phone(),m.gun_i==i])
 			grid(a,1,60)
@@ -283,14 +305,32 @@ func page(n:String)->void:
 			["Fireworks",func(): m.show_t=14.; toggle_phone()],["Everybody dance",func(): m.party=14.; toggle_phone()],["Freeze all: "+on.call(m.frozen),func(): m.frozen=not m.frozen; page("city"),m.frozen],["Slow motion: "+on.call(m.slowmo),func(): m.slowmo=not m.slowmo; Engine.time_scale=.35 if m.slowmo else 1.; page("city"),m.slowmo],
 			["Moon jump: "+on.call(m.moon),func(): m.moon=not m.moon; page("city"),m.moon],["River: "+["blue","gold","wild"][int(w.gold_river)],func(): w.gold_river=fposmod(w.gold_river+1.,3.); w.water.set_shader_parameter("gold",.85 if w.gold_river==1. else 0.); w.water.set_shader_parameter("wild",1. if w.gold_river==2. else 0.); page("city")]],2,84)
 		"map":
-			var a:=[]; for q in [["Mansion",Vector3(0,.8,-98)],["Throne room",Vector3(0,.8,-120)],["Dining hall",Vector3(-15,.8,-120)],["Home cinema",Vector3(16,.8,-121)],["Sheru's bedroom",Vector3(-22.5,5.6,-118.5)],["Family home",w.family_home],["Sky home",w.sky_home],["River walk",Vector3(-120,.3,456)],["City centre",Vector3(9,.2,62)],["Airport",Vector3(394,.2,115)],["Golden Auction",Vector3(-105,.4,107)],["Jungle Police",Vector3(105,.2,128)],["Jungle Gang",Vector3(35,.2,188)],["Chai stall",Vector3(21,.2,18.5)],["River bridge",Vector3(0,.5,458)],["Rooftop helipad",Vector3(17,11.2,-122)]]: a.append([q[0],func(): toggle_phone(); m.teleport(q[1])])
+			var a:=[]; for q in [["Mansion",Vector3(0,.8,-98)],["Throne room",Vector3(0,.8,-120)],["Dining hall",Vector3(-15,.8,-120)],["Home cinema",Vector3(16,.8,-121)],["Sheru's bedroom",Vector3(-22.5,5.6,-118.5)],["Family home",w.family_home],["Sky home",w.sky_home],["River walk",Vector3(-120,.3,456)],["City centre",Vector3(9,.2,62)],["Airport",Vector3(394,.2,115)],["Golden Auction",Vector3(-105,.4,107)],["Jungle Police",Vector3(105,.2,128)],["Jungle Gang",Vector3(35,.2,188)],["Chai stall",Vector3(21,.2,18.5)],["River bridge",Vector3(0,.5,458)],["Ram Setu",Vector3(0,.3,622)],["Golden Island",m.ISLAND],["Island palace",Vector3(0,1.5,1256)],["Boat pier",Vector3(158,.3,1172)],["Rooftop helipad",Vector3(17,11.2,-122)]]: a.append([q[0],func(): toggle_phone(); m.teleport(q[1])])
 			grid(a,2,72)
-		"music": grid([["Song: "+("on" if m.song_on else "off"),flip_music,true],["Game sounds: "+["full","soft","off"][m.loud],func(): m.set_loud((m.loud+1)%3); page("music"),true],["Animals talk: "+["often","sometimes","never"][m.chatty],func(): m.set_chatty((m.chatty+1)%3); page("music"),true],["Tadban hook",func(): m.voice.stop(); m.say("hook")],["Sheru speaks",func(): m.voice.stop(); m.say("voice1")],["Sheru speaks again",func(): m.voice.stop(); m.say("voice2")],["With his son",func(): m.voice.stop(); m.say("son")]],1,56)
+		"music": grid([["GDP and Dhamaka: "+("playing" if m.song_on else "play"),flip_music,true],["Game sounds: "+["full","soft","off"][m.loud],func(): m.set_loud((m.loud+1)%3); page("music"),true],["Animals talk: "+["often","sometimes","never"][m.chatty],func(): m.set_chatty((m.chatty+1)%3); page("music"),true],["GDP dialogue",func(): m.voice.stop(); m.say("gdp")],["Dhamaka dialogue",func(): m.voice.stop(); m.say("jalwa")],["Naam to suna hoga",func(): m.voice.stop(); m.say("voice1")],["Mahaul garm",func(): m.voice.stop(); m.say("voice2")],["With his son",func(): m.voice.stop(); m.say("son")]],1,56)
 		"bank": body.add_child(lab("$%.3f trillion"%m.money,40,G,true)); body.add_child(lab("10x richer than the second richest.",18)); grid([["Ask the bank for more",func(): m.money+=99; m.sfx("coin"); page("bank"),true],["Buy the bank",func(): m.money+=999; m.sfx("win"); toast("The bank now belongs to Sheru Bhai"); page("bank")]],1,72)
 		"police": body.add_child(lab("Wanted level: %d"%m.stars,28,CR,true)); body.add_child(lab("Officers knocked out: %d"%m.kills,18)); grid([["Close my case",func(): m.clear_wanted(); toast("Case closed"); page("police"),true],["Call the police for fun",func(): toggle_phone(); m.crime(6,m.focus)]],1,72)
 		"set":
 			body.add_child(lab("Clearest looks best. Smooth is for older phones.",18)); var a:=[]; var i:=0; for q in ["Smooth","Clear","Clearest"]: var k:=i; a.append([q,func(): fixed_quality=true; m.sharp=1.; m.easy=0; m.set_tier(k); page("set"),m.tier==k]); i+=1
 			grid(a,1,72)
+# everything that was said, the newest at the bottom, and short messages he can send
+var chat_at:=0
+func chat_page()->void:
+	var sc:ScrollContainer=body.get_parent(); var v:=VBoxContainer.new(); v.add_theme_constant_override("separation",7); body.add_child(v); chat_at=m.chat.size()
+	if m.chat.is_empty(): v.add_child(lab("No messages yet. Send the first one.",18))
+	for q in m.chat.slice(-40):
+		var mine:bool=q[0]=="Sheru Bhai"; var row:=HBoxContainer.new(); row.alignment=BoxContainer.ALIGNMENT_END if mine else BoxContainer.ALIGNMENT_BEGIN; v.add_child(row)
+		var p:=PanelContainer.new(); p.add_theme_stylebox_override("panel",sb(G if mine else Color("3a2413"),14)); p.mouse_filter=Control.MOUSE_FILTER_PASS; row.add_child(p); var w:=VBoxContainer.new(); w.add_theme_constant_override("separation",-4); w.mouse_filter=Control.MOUSE_FILTER_PASS; p.add_child(w)
+		w.add_child(lab(q[0]+"  "+q[2],14,INK if mine else G,true)); var t:=lab(q[1],18,INK if mine else CR); t.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size.x=minf(290.,norm.get_string_size(q[1],0,-1,18).x+4.); w.add_child(t)
+	body.add_child(lab("Send:",18,G,true)); var a:=[]; for i in m.ASK.size(): a.append([m.ASK[i][0],m.send.bind(i),true])
+	grid(a,2,56); await get_tree().process_frame; await get_tree().process_frame; if is_instance_valid(sc): sc.scroll_vertical=100000
+func new_chat()->void:
+	if ph and phone_open and ph.visible and ttl.text=="Chat": page("chat")
+# words on the screen while somebody speaks, one part after the other
+var cap:=[]; var cap_len:=0.; var cap_t:=0.
+func caption(a:Array,sec:float)->void:
+	cap=a; cap_len=sec; cap_t=0.
+	if a.is_empty(): ln_t=0.; ln.text=""
 func flip_music()->void:
 	m.flip_song(); page("music")
 func tier_label()->void: pass
@@ -301,7 +341,7 @@ func auction_ui()->void:
 func activity(z:String)->void:
 	match z:
 		"chai": m.sfx("coin"); m.said=3.; m.money-=.000001; line("Trillions in the bank, but the chai is always from the street.")
-		"throne": m.pl.global_position=Vector3(0,1.58,-134.1); m.pl.rotation.y=0; m.seated=true; m.pl.reset_physics_interpolation(); m.said=0; m.yaw=PI; line("The King is seated.")
+		"throne": var far:bool=m.focus.z>600.; m.pl.global_position=Vector3(0,1.58,-134.1) if not far else Vector3(0,2.17,1273.47); m.pl.rotation.y=PI if far else 0.; m.seated=true; m.pl.reset_physics_interpolation(); m.said=0; m.yaw=0. if far else PI; line("The King is seated.")
 		"auction":
 			A.item=["hyper","classic","fighter","sportbike","royal","heli"][randi()%6]; A.r=0; A.t.text="Lot: solid gold "+Vehicle.D[A.item][0]; A.d.text="The elephant opens at 10 crore. The room looks at Sheru Bhai."; A.b.text="Raise paddle: 1 arab"; auc.visible=true; phone_open=true; Input.mouse_mode=0
 func bid()->void:

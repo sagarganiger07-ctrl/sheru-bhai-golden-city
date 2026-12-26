@@ -1,7 +1,40 @@
 shader_type spatial;
 render_mode cull_back;
-uniform sampler2D noise:repeat_enable,filter_linear_mipmap; uniform float night=0.; uniform float gold=0.; uniform float wild=0.; varying vec3 w;
-void vertex(){ w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
-void fragment(){ vec2 p=w.xz; vec2 a=texture(noise,p*.022+vec2(TIME*.011,TIME*.017)).rg, b=texture(noise,p*.07-vec2(TIME*.02,-TIME*.013)).gb; a=textureLod(noise,p*.022+vec2(TIME*.011,TIME*.017),4.5).rg; b=textureLod(noise,p*.05-vec2(TIME*.02,-TIME*.013),4.5).gb; float far=clamp(1.-length(VERTEX)/260.,.2,1.); vec2 k=p+3.*a; vec2 n=(a+b-1.)*.5*far+far*(.10*vec2(sin(k.x*.9+k.y*.5+TIME*1.1),sin(k.y*1.1-k.x*.4+TIME*.9))+.07*vec2(sin(k.x*2.3-k.y*1.4+TIME*1.7),cos(k.y*2.7+k.x*1.2+TIME*1.5))+.05*clamp(1.-length(VERTEX)/60.,0.,1.)*vec2(sin(k.x*5.1+k.y*3.3+TIME*2.6),sin(k.y*5.7-k.x*2.9+TIME*2.3)));
-	float f=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.); ALBEDO=mix(mix(vec3(.012,.15,.20),vec3(.07,.36,.42),a.x*.7+f*.3),vec3(.95,.6,.1)*(.55+.6*a.x),gold)*(1.-night*.6); ALBEDO+=vec3(.5)*smoothstep(.80-wild*.16,.92-wild*.1,a.x*.55+b.x*.45)*(1.-night*.8);
-	ROUGHNESS=.07; SPECULAR=.7; NORMAL_MAP=vec3(.5+n*(.42+wild*.5),1.); NORMAL_MAP_DEPTH=.7; }
+// Water like the real thing: rolling swell, many small crossing waves, a dark deep and a clear shallow edge, foam that runs up the shore, and the wake of Sheru's boat.
+uniform sampler2D noise:repeat_enable,filter_linear_mipmap; uniform float night=0.; uniform float gold=0.; uniform float wild=0.; uniform float amp=1.; uniform float tm=0.;
+uniform vec3 hor:source_color=vec3(.66,.78,.89); uniform vec3 top:source_color=vec3(.16,.4,.72);
+uniform vec4 isl[4]; uniform vec4 wake=vec4(0.,-9999.,0.,1.); uniform vec3 wk=vec3(0.);
+varying vec3 w; varying float hgt;
+const float U=.000261799388; // 2 pi / 24000 m: after 24 km every wave is back at its start
+float bx(vec2 p,vec2 a,vec2 b){ vec2 d=abs(p-(a+b)*.5)-(b-a)*.5; return length(max(d,0.))+min(max(d.x,d.y),0.); }
+float isle2(vec2 p){ vec2 q=p-vec2(0.,1262.1); float a=atan(q.y,q.x); return length(q)-(165.+6.*sin(3.*a+1.)+2.5*sin(5.*a)); }
+// how far it is to the nearest land
+float shore(vec2 p){ float d=min(min(bx(p,vec2(-304.,-232.),vec2(516.,464.)),bx(p,vec2(-80.,522.),vec2(80.,632.))),min(bx(p,vec2(-482.,140.),vec2(-362.,280.)),bx(p,vec2(-10.5,632.),vec2(10.5,1100.))));
+	d=min(d,isle2(p)-2.); for(int i=0;i<4;i++) d=min(d,(length((p-isl[i].xy)*vec2(1.,isl[i].w))-isl[i].z)); return d; }
+void vertex(){ w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; vec2 p=w.xz*U; float f=amp*(1.-smoothstep(70.,115.,length(VERTEX.xz)));
+	hgt=.10*sin(780.*p.x+480.*p.y+1.53*tm)+.065*sin(-620.*p.x+1240.*p.y+1.88*tm)+.03*sin(1900.*p.x+900.*p.y+2.3*tm); VERTEX.y+=hgt*f; }
+void fragment(){
+	vec2 p=w.xz; float fp=max(length(dFdx(p)),length(dFdy(p))); fp*=fp*.18; float dist=length(VERTEX); vec3 n0=texture(noise,p*.006+vec2(tm*.0012,-tm*.0009)).rgb; vec2 q=p+n0.rg*2.;
+	// the swell
+	vec2 u=p*U; vec2 s=amp*U*(exp(-fp*.057)*.10*vec2(780.,480.)*cos(780.*u.x+480.*u.y+1.53*tm)+exp(-fp*.13)*.065*vec2(-620.,1240.)*cos(-620.*u.x+1240.*u.y+1.88*tm)+exp(-fp*.30)*.03*vec2(1900.,900.)*cos(1900.*u.x+900.*u.y+2.3*tm));
+	// smaller and smaller waves, each pushed along by the one before it
+	// (waves finer than a point of the screen are left out: they would only flicker and make rings)
+	int n=dist<45.?9:(dist<160.?7:(dist<500.?5:3)); float k=.42,a=1.,an=.7,sum=0.,cr=0.; vec2 r=q; vec2 g=vec2(0.);
+	for(int i=0;i<n;i++){ vec2 d=vec2(cos(an),sin(an)); float x=dot(r,d)*k+tm*(.9+.42*float(i)); float see=exp(-fp*k*k*3.); float e=mix(.46,exp(sin(x)-1.),see); vec2 h=d*e*cos(x)*a*see; g-=h*k*.30; r-=h*.15/k; sum+=a; cr+=e*a; k*=1.42; a*=.74; an+=2.39996; }
+	cr/=sum; float calm=.3+.9*smoothstep(.3,.7,texture(noise,p*.0021-vec2(tm*.0016,0.)).b*.6+n0.b*.4); g*=calm*(.75+.55*amp)*mix(1.,.24,smoothstep(60.,600.,dist)); s+=g*.46; float nr=1.-smoothstep(10.,70.,dist); if(nr>0.) s+=((texture(noise,p*.37+vec2(tm*.035,tm*.021)).rg+texture(noise,p.yx*.71-vec2(tm*.03,-tm*.041)).gr)-1.)*.17*nr; // the small wrinkles the wind makes
+	float sh=shore(p); float edge=1.-smoothstep(0.,26.,sh); float near_=1.-smoothstep(0.,7.,sh);
+	vec3 deep=mix(vec3(.004,.036,.062),vec3(.008,.075,.098),n0.r); vec3 c=mix(deep,vec3(.03,.24,.25),edge*edge*.8); c=mix(c,vec3(.20,.33,.27),near_*near_*.75);
+	c+=vec3(.0,.085,.075)*smoothstep(.45,.9,cr)*(.5+hgt*3.)*(1.-smoothstep(60.,260.,dist)); c=mix(c,vec3(.95,.6,.1)*(.35+.7*cr),gold);
+	// foam: at the shore it comes and goes, on open water only when it blows
+	float fn=texture(noise,p*.09+s*.5+vec2(tm*.012,0.)).g*.6+texture(noise,p*.31-vec2(0.,tm*.02)).r*.4; float fm=0.;
+	float wv=sin(sh*.75-tm*.8+n0.g*9.); fm=max(fm,smoothstep(.72,1.,wv)*near_*smoothstep(.44,.66,fn)*.8); fm=max(fm,(1.-smoothstep(.2,1.5+.5*wv,sh))*smoothstep(.28,.5,fn));
+	fm=max(fm,smoothstep(.62,.95,cr*.65+fn*.5)*clamp(wild*.9+(amp-1.)*.5,0.,1.)*(1.-smoothstep(200.,600.,dist)));
+	// the wake: two arms and a boiling middle that slowly closes
+	if(wk.x>.01){ vec2 b=p-wake.xy; float l=-dot(b,wake.zw); float v=dot(b,vec2(wake.w,-wake.z)); v-=wk.z*l*l*.012; float L=26.+wk.y*9.; if(l>-wk.y*5.&&l<L*2.){ float t=clamp(l/L,0.,2.); float o=abs(v); float arm=wk.y*.9+max(l+wk.y*3.5,0.)*.24; float wd=.35+wk.y*.16+max(l,0.)*.045;
+		float A=exp(-pow((o-arm)/wd,2.))*exp(-t*1.5)*smoothstep(-wk.y*5.,-wk.y*2.,l); float M=exp(-pow(v/(wk.y*(.8+t*.7)),2.))*exp(-t*2.1)*smoothstep(-.6,.8,l); float ff=smoothstep(.62-.5*max(A,M),.95-.45*max(A,M),fn+.12); fm=max(fm,ff*clamp(A*1.1+M*1.35,0.,1.)*wk.x); s+=vec2(wake.w,-wake.z)*sign(v)*A*.25*wk.x; } }
+	fm*=1.-gold*.6; c=mix(c,vec3(.80,.86,.87),fm*.92);
+	ALBEDO=c*(1.-night*.5); SPECULAR=mix(.42,.1,fm); ROUGHNESS=mix(mix(.045,.2,smoothstep(30.,900.,dist)),.8,fm); METALLIC=0.;
+	NORMAL=normalize((VIEW_MATRIX*vec4(normalize(vec3(-s.x,1.,-s.y)),0.)).xyz);
+	// far out the water melts into the sky, so there is no edge to be seen
+	float z=smoothstep(900.,3700.,dist); ALBEDO*=1.-z; SPECULAR*=1.-z; ROUGHNESS=mix(ROUGHNESS,1.,z); EMISSION=hor*z*.96+vec3(.016,.036,.068)*night*(.4+cr*1.3)*(1.-z);
+}

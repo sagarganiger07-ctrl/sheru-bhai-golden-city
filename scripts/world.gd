@@ -14,7 +14,7 @@ func material(n:String)->Material:
 	if mats.has(n): return mats[n]
 	if n=="skin" or n=="fused" or n=="fusedleaf": var f:=sm(n,""); f.resource_name=n; mats[n]=f; return f
 	var s:=StandardMaterial3D.new(); s.resource_name=n
-	var P:={"marble":["ddd3c0",.3,0],"cream":["dcc9a6",.75,0],"gold":["f5a21c",.28,.72],"glassw":["141d28",.05,.3],"roof":["7e3c26",.85,0],"dark":["17171b",.55,0],"red":["8c0f16",.8,0],"wood":["5a351c",.7,0],"stone":["7f7a70",.95,0],"white":["f2f2f0",.5,0],"leaf":["2f5a1c",.9,0],"trunk":["66503a",.95,0],"blue":["1b3a86",.5,0],"flower":["d8306a",.8,0],"floor":["d9cdb8",.08,0],"green":["1a4d29",.7,0],"water":["2a8a98",.04,0],"wall":["e4d5b8",.8,0],"glass":["0b1016",.04,.4],"chrome":["d8dade",.12,1],"seat":["6b3b20",.7,0],"paint":["f4f0e6",.16,.15]}
+	var P:={"marble":["ddd3c0",.3,0],"cream":["dcc9a6",.75,0],"gold":["f5a21c",.28,.72],"glassw":["141d28",.05,.3],"roof":["7e3c26",.85,0],"dark":["17171b",.55,0],"red":["8c0f16",.8,0],"wood":["5a351c",.7,0],"stone":["7f7a70",.95,0],"white":["f2f2f0",.5,0],"leaf":["2f5a1c",.9,0],"trunk":["66503a",.95,0],"blue":["1b3a86",.5,0],"flower":["d8306a",.8,0],"floor":["d9cdb8",.08,0],"green":["1a4d29",.7,0],"water":["2a8a98",.04,0],"sand":["dcbf8a",.95,0],"straw":["b08a48",.95,0],"grass_":["4a7a2a",.95,0],"wall":["e4d5b8",.8,0],"glass":["0b1016",.04,.4],"chrome":["d8dade",.12,1],"seat":["6b3b20",.7,0],"paint":["f4f0e6",.16,.15]}
 	if P.has(n): s.albedo_color=Color(P[n][0]); s.roughness=P[n][1]; s.metallic=P[n][2]
 	if n=="leaf": s.cull_mode=BaseMaterial3D.CULL_DISABLED
 	if n=="skin": s.vertex_color_use_as_albedo=true; s.roughness=.72; s.rim_enabled=true; s.rim=.35; s.rim_tint=.6
@@ -102,9 +102,11 @@ var sky_home:Vector3:
 		var b=null; for d in towers: if d.f!=null and (b==null or d.f.y>b.y): b=d.f
 		return b if b!=null else Vector3(0,.8,-120)
 func seat_near(p:Vector3):
-	if not here: return null
+	if not here:
+		for b in park: if Vector2(p.x-b[0].x,p.z-b[0].z).length()<1.7 and absf(p.y-b[0].y)<1.: return Transform3D(Basis(Vector3.UP,b[1]),b[0]+Vector3(0,.02,0)+Basis(Vector3.UP,b[1])*Vector3(0,0,.02))
+		return null
 	var q:Vector3=here.x.affine_inverse()*p; var L:Array=here.n.get_meta("d").seats
-	for i in L.size() - (1 if here.who else 0): var s:Array=L[i]; if Vector2(q.x-s[0],q.z-s[2]).length()<1.55 and absf(q.y-s[1]+.5)<.8: return here.x*Transform3D(Basis(Vector3.UP,deg_to_rad(s[3])),Vector3(s[0],s[1]-.52,s[2]))
+	for i in L.size() - (1 if here.who else 0): var s:Array=L[i]; if Vector2(q.x-s[0],q.z-s[2]).length()<1.55 and absf(q.y-s[1]+.5)<.8: return here.x*Transform3D(Basis(Vector3.UP,deg_to_rad(s[3])),Vector3(s[0],s[1]-.475,s[2]))
 	return null
 func lift_near(p:Vector3)->bool:
 	if not here or here.t<0: return false
@@ -167,7 +169,7 @@ func scatter(n:String,xf:Array,colors:=[],shadow:=true,vis:=0.)->void:
 		mi.set_meta("kind",n); add_child(mi); pieces.append(mi)
 # how far away small things are still drawn, for the three picture qualities; far plants are also made of fewer pieces
 var pieces:=[]
-const FAR:={"bush":[190.,240.,0.],"lamp":[260.,340.,420.],"palm":[360.,480.,0.]}
+const FAR:={"setu0":[620.,800.,1000.],"setu1":[620.,800.,1000.],"bush":[190.,240.,0.],"lamp":[260.,340.,420.],"palm":[360.,480.,0.]}
 func detail(t:int)->void:
 	for q in pieces:
 		var k:String=q.get_meta("kind"); if FAR.has(k): q.visibility_range_end=FAR[k][t]
@@ -180,6 +182,110 @@ func flat(x0,z0,x1,z1,y,mt)->void: quad(Vector3(x0,y,z0),Vector3(x1,y,z0),Vector
 const IN:=Rect2(-304,-232,820,696) # island
 const RW:=58.
 const WL:=-.75
+const LAND:=[Rect2(-80,522,160,110),Rect2(-482,140,120,140)] # the two landings at the far ends of the bridges
+# ---------- the endless river ----------
+# One sheet of water goes along with the camera, so there is water in every direction however far he goes.
+# Every 60 cells of 400 m the world repeats, so somebody who keeps flying comes home from the other side.
+const CELL:=400.; const ROUND:=60; const FARW:=4100.
+# ---------- the long stone bridge, and the golden island at its end ----------
+const SETU:=Rect2(-9.5,632,19,470); const C2:=Vector2(0,1262.1); const PIER:=Rect2(112,1168,96,8)
+func isle2_r(a:float)->float: return 165.+6.*sin(3.*a+1.)+2.5*sin(5.*a)
+func isle2_d(p:Vector2)->float: var q:=p-C2; return isle2_r(q.angle())-q.length() # metres inside the shore
+var isle_mat:ShaderMaterial
+func isle2_make()->void:
+	var A:=[[],[]]
+	for i in 20: A[i%2].append(Transform3D(Basis(Vector3.UP,PI if (i/2)%2 else 0.),Vector3(0,-.03 if i==19 else 0.,644.3+i*24.6-(2.4 if i==19 else 0.))))
+	for i in 2: scatter("setu%d"%i,A[i],[],false,1000.)
+	box(Vector3(0,-5,873),Vector3(16.6,10,484)); for s in [1,-1]: box(Vector3(s*9.1,-.6,866),Vector3(2.,2.6,466)) # the boulders keep every car on the bridge
+	for z in [637.,1118.]: put("arch",Vector3(0,0,z))
+	isle_mat=sm("isle",""); isle_mat.set_shader_parameter("detail",load("res://detail.png")); var n:=96; var st:=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var slope:=PackedVector3Array(); var H:=[[-13.,0.],[-6.,-.22],[0.,-.6],[5.,-1.2],[14.,-3.2]]
+	for i in n:
+		var a:=TAU*i/n; var b:=TAU*(i+1)/n; var pa:=func(q:float,k:Array)->Vector3: var r=isle2_r(q)+k[0]; return Vector3(C2.x+cos(q)*r,k[1],C2.y+sin(q)*r)
+		var tri:=[Vector3(C2.x,0,C2.y),pa.call(a,H[0]),pa.call(b,H[0])]
+		for k in 4: var q:=[pa.call(a,H[k]),pa.call(a,H[k+1]),pa.call(b,H[k+1]),pa.call(b,H[k])]; var o:=[q[0],q[1],q[2],q[0],q[2],q[3]]; tri+=o; slope.append_array(o)
+		for v in tri: st.set_normal(Vector3.UP); st.set_uv(Vector2(v.x,v.z)); st.set_tangent(Plane(1,0,0,1)); st.add_vertex(v)
+	var mi:=MeshInstance3D.new(); mi.mesh=st.commit(); mi.material_override=isle_mat; mi.cast_shadow=0; add_child(mi)
+	box(Vector3(C2.x,-5,C2.y),Vector3(200,10,200))
+	for i in 48: var a:=TAU*(i+.5)/48.; var r:=isle2_r(a)-13.; var mid_:=(r+92.)*.5; box(Vector3(C2.x+cos(a)*mid_,-5,C2.y+sin(a)*mid_),Vector3(r-92.,10,22.),-a)
+	var cs:=CollisionShape3D.new(); var cc:=ConcavePolygonShape3D.new(); cc.backface_collision=true; cc.set_faces(slope); cs.shape=cc; body.add_child(cs)
+	var isl:=[]
+	isl.append(put("palace",Vector3(0,0,1262),PI)); for s in [1,-1]: isl.append(put("fountain",Vector3(s*52.,0,1205))); isl.append(put("statue",Vector3(s*22.,0,1136),PI))
+	isl.append(put("light",Vector3(-60,-1.35,1384),.6)); isl.append(put("chai",Vector3(-24,0,1150),PI/2)); 
+	for q in [[92,1330,.4],[-104,1300,2.1],[-112,1190,.9]]: isl.append(put("isletop",Vector3(q[0],-2.4,q[1]),q[2]))
+	for i in 5: for s in [1,-1]: isl.append(put("bench",Vector3(s*11.6,0,1146.+i*18.),-PI/2*s)); park.append([Vector3(s*11.6,0,1146.+i*18.),-PI/2*s])
+	var pm:=BoxMesh.new(); pm.size=Vector3(PIER.size.x,.3,PIER.size.y-1.); var w_:=MeshInstance3D.new(); w_.mesh=pm; w_.material_override=material("wood"); w_.position=Vector3(PIER.get_center().x,-.16,PIER.get_center().y); add_child(w_); box(Vector3(PIER.get_center().x,-.5,PIER.get_center().y),Vector3(PIER.size.x,1.,PIER.size.y-1.))
+	for i in 9: for s in [1,-1]: var c:=MeshInstance3D.new(); var cy:=CylinderMesh.new(); cy.top_radius=.2; cy.bottom_radius=.22; cy.height=5.; cy.radial_segments=8; c.mesh=cy; c.material_override=material("trunk"); c.position=Vector3(156.+i*6.4,-1.5,PIER.get_center().y+s*3.4); c.visibility_range_end=350.; add_child(c)
+	for r in isl: for q in r.find_children("*","GeometryInstance3D",true,false): q.visibility_range_end=1100. if r in isl.slice(0,1) or String(r.name).contains("light") else 520.
+	var P:=[]; var T_:=[]; var B:=[]; var Q:=RandomNumberGenerator.new(); Q.seed=9
+	for i in 7: for s in [1,-1]: P.append(xf(Vector3(s*15.,0,1128.+i*15.),i*1.3,1.15))
+	for i in 150:
+		var a:=Q.randf()*TAU; var r:=sqrt(Q.randf())*156.; var p:=C2+Vector2(cos(a),sin(a))*r
+		if absf(p.x)<44 and p.y>1215 and p.y<1296 or absf(p.x)<20 and p.y<1240 or absf(p.y-1172)<9 and p.x>0 or absf(absf(p.x)-52)<13 and absf(p.y-1205)<13 or p.distance_to(Vector2(-60,1384))<16: continue
+		var far_:=true
+		for q in [Vector2(92,1330),Vector2(-104,1300),Vector2(-112,1190)]: if p.distance_to(q)<15.: far_=false
+		if not far_: continue
+		if r>128. or i%5==0: P.append(xf(Vector3(p.x,0. if isle2_d(p)>13. else -.4,p.y),a*3.,Q.randf_range(.9,1.4)))
+		elif i%3==0: B.append(xf(Vector3(p.x,0,p.y),a,1.4))
+		else: T_.append(xf(Vector3(p.x,0,p.y),a,Q.randf_range(1.,1.8)))
+	posts(T_,.24,3.,3.75,1.6); posts(P,.24,7.6,7.6,1.1); scatter("palm",P,[],true,700.); scatter("tree",T_,[],true,700.); scatter("bush",B,[],false)
+	var L_:=[]; for i in 6: for s in [1,-1]: L_.append(Transform3D(Basis(Vector3.UP,PI/2*s*-1),Vector3(s*10.2,0,1119.+i*22.)))
+	posts(L_,.13,6.,0.,0.); scatter("lamp",L_,[],false,420.)
+	var cm:=mesh_of("w_coin"); for i in 14: var c:=MeshInstance3D.new(); c.mesh=cm; c.cast_shadow=0; add_child(c); c.position=Vector3(sin(i*1.1)*4.,1.2,664.+i*32.); c.visibility_range_end=260.; coins.append(c)
+var park:=[] # benches out of doors: place and turn
+var sea:MeshInstance3D; var sea_body:StaticBody3D # boats float by themselves and do not rest on it
+func sea_make()->void:
+	var L:=[]; for i in 31: L.append(i*4.)
+	L+=[140.,170.,220.,300.,420.,600.,900.,1400.,2100.,3000.,FARW]; var X:=[]; for i in range(L.size()-1,0,-1): X.append(-L[i])
+	X+=L; var n:=X.size(); var P:=PackedVector3Array(); var N:=PackedVector3Array(); var I:=PackedInt32Array(); N.resize(n*n); N.fill(Vector3.UP)
+	for i in n: for j in n: P.append(Vector3(X[i],-(X[i]*X[i]+X[j]*X[j])*1e-6,X[j])) # very slightly round, like the real earth
+	for i in n-1:
+		for j in n-1: var q:=i*n+j; I.append_array([q,q+n,q+1,q+1,q+n,q+n+1])
+	var arr:=[]; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX]=P; arr[Mesh.ARRAY_NORMAL]=N; arr[Mesh.ARRAY_INDEX]=I; var st:=ArrayMesh.new(); st.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	sea=MeshInstance3D.new(); sea.mesh=st; sea.material_override=water; sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sea.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; sea.position=Vector3(0,WL,0); sea.extra_cull_margin=50.; add_child(sea)
+# what stands in it: palm islands, lighthouses, green hills, golden Sherus and ships. A small stock of them is set down round Sheru, always the same one in the same place
+const STOCK:={"palm":10,"light":5,"hill":10,"gold":4,"ship":10}
+var isle_free:={}; var isle_at:={}; var isle_cell:=Vector2i(999,999); var isle_n:=0
+func isles_make()->void:
+	var hm:=mesh_of("w_hill"); var gm:=StandardMaterial3D.new(); gm.albedo_color=Color("4a6632"); gm.roughness=1; gm.albedo_texture=noise; gm.uv1_triplanar=true; gm.uv1_scale=Vector3.ONE*.03; gm.resource_name="!hill"; mats["!!hill"]=gm; hm.surface_set_material(0,gm); var hs:=hm.create_trimesh_shape()
+	var im:=mesh_of("w_isle"); var is_:=im.create_trimesh_shape()
+	for k in STOCK:
+		isle_free[k]=[]
+		for i in STOCK[k]:
+			var b:=StaticBody3D.new(); b.collision_layer=1; b.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; var far_:=1500.
+			if k!="ship":
+				var g:=MeshInstance3D.new(); g.mesh=hm if k=="hill" else im; g.lod_bias=100.; b.add_child(g); var c:=CollisionShape3D.new(); c.shape=hs if k=="hill" else is_; b.add_child(c); g.cast_shadow=0
+			if k!="hill":
+				var n:String={"palm":"w_isletop","light":"w_light","gold":"w_statue","ship":"w_ship"}[k]; var t:=scene(n); b.add_child(t); if k=="gold": t.scale=Vector3.ONE*2.6; t.position.y=1.9
+				for c in JSON.parse_string(FileAccess.get_file_as_string("res://models/%s.json"%n)): var z:=2.6 if k=="gold" else 1.; box(Vector3(c[0],c[1],c[2])*z+t.position,Vector3(c[3],c[4],c[5])*z,deg_to_rad(c[6]),0.,b)
+			for q in b.find_children("*","GeometryInstance3D",true,false): q.visibility_range_end=far_ if k in ["hill","ship"] else 1500.
+			b.position=Vector3(0,-500,0); b.visible=false; add_child(b); isle_free[k].append(b)
+# which thing belongs to a cell; nothing near the city
+func isle_kind(c:Vector2i)->Array:
+	var w:=Vector2i(posmod(c.x+ROUND/2,ROUND)-ROUND/2,posmod(c.y+ROUND/2,ROUND)-ROUND/2); var h:=hash(w*7919+Vector2i(17,5)); var f:=float(h%1000)/1000.; var p:=Vector2(w)*CELL+Vector2(float((h>>10)%140)-70.,float((h>>17)%140)-70.)
+	if IN.merge(LAND[0]).merge(LAND[1]).grow(215.).has_point(p) or Rect2(-190,632,380,830).grow(170.).has_point(p): return []
+	var k:="palm" if f<.2 else ("ship" if f<.36 else ("hill" if f<.52 else ("light" if f<.59 else ("gold" if f<.64 else ""))))
+	return [] if k=="" else [k,p+Vector2(c-w)*CELL,float((h>>5)%628)/100.]
+var near_isles:=[]
+func isles_tick(p:Vector3)->void:
+	sea.position=Vector3(snappedf(p.x,40.),WL,snappedf(p.z,40.))
+	var c:=Vector2i(roundi(p.x/CELL),roundi(p.z/CELL))
+	isle_n+=1
+	if isle_n%6==0: # far things come up over the horizon slowly, nothing jumps into the picture
+		for k in isle_at:
+			var o=isle_at[k]; var d:=Vector2(o[1].position.x-p.x,o[1].position.z-p.z).length(); var y:float=(WL+.1 if o[0]=="ship" else 0.)-smoothstep(1000.,1480.,d)*{"palm":13.,"light":29.,"hill":95.,"gold":24.,"ship":18.}[o[0]]
+			if absf(o[1].position.y-y)>.02: o[1].position.y=y
+		var N:=[]; for k in isle_at: if isle_at[k][0] in ["palm","light","gold"]: N.append(isle_at[k][1].position)
+		N.sort_custom(func(a,b): return a.distance_squared_to(p)<b.distance_squared_to(p)); var V_:=[]; for i in 4: V_.append(Vector4(N[i].x,N[i].z,29.5,1.) if i<N.size() else Vector4(0,-9e5,0,1)) # clear shallow water round the nearest islands
+		water.set_shader_parameter("isl",V_)
+	if c==isle_cell: return
+	isle_cell=c; var want:={}
+	for i in range(-4,5): for j in range(-4,5): if i*i+j*j<20: var k:=c+Vector2i(i,j); var q:=isle_kind(k); if q: want[k]=q
+	for k in isle_at.keys(): if not want.has(k): var o=isle_at[k]; isle_at.erase(k); o[1].visible=false; o[1].position.y=-500.; isle_free[o[0]].append(o[1])
+	var L:=want.keys(); L.sort_custom(func(a,b): return (a-c).length_squared()<(b-c).length_squared())
+	for k in L:
+		if isle_at.has(k): continue
+		var q:Array=want[k]; if isle_free[q[0]].is_empty(): continue
+		var b=isle_free[q[0]].pop_back(); if q[0]!="ship": b.set_meta("r",q); b.position=Vector3(q[1].x,(WL+.1 if q[0]=="ship" else 0.)-(100. if (q[1]-Vector2(p.x,p.z)).length()>1000. else 0.),q[1].y); b.rotation.y=q[2]; b.visible=true; isle_at[k]=[q[0],b]
 func river_side()->void:
 	var L:=[]; var a:=IN.position; var e:=IN.end
 	for i in 82: for z in [a.y+.6,e.y-.6]: var x:=a.x+5+i*10; if not (z>0 and absf(x)<11.): L.append(Transform3D(Basis(),Vector3(x,0,z)))
@@ -187,11 +293,14 @@ func river_side()->void:
 	scatter("rail",L,[],false,190.); var W:=e.x-a.x
 	box(Vector3(105.+1.,.5,a.y+.6),Vector3(W,1.,.2)); box(Vector3((a.x-8.)/2.,.5,e.y-.6),Vector3(-8.-a.x,1.,.2)); box(Vector3((e.x+8.)/2.,.5,e.y-.6),Vector3(e.x-8.,1.,.2)); box(Vector3(e.x-.6,.5,(a.y+e.y)/2.),Vector3(.2,1.,e.y-a.y)); box(Vector3(a.x+.6,.5,(a.y+202.)/2.),Vector3(.2,1.,202.-a.y)); box(Vector3(a.x+.6,.5,(e.y+218.)/2.),Vector3(.2,1.,e.y-218.))
 	for i in 9: var b:=scene("w_boat"); add_child(b); b.scale=Vector3.ONE*1.5; b.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; boats.append([b,i/9.,1. if i%3 else -1.])
-var ripple:=0.; var gold_river:=0.
+var ripple:=0.; var gold_river:=0.; var swell:=1.
+# the same waves as in the water picture, so that boats and Sheru ride on them
+func wave(x:float,z:float)->float:
+	var a:=x*TAU/24000.; var b:=z*TAU/24000.; return swell*(.10*sin(780.*a+480.*b+1.53*ripple)+.065*sin(-620.*a+1240.*b+1.88*ripple)+.03*sin(1900.*a+900.*b+2.3*ripple))
 func boats_tick(dt:float)->void:
-	var r:=IN.grow(RW*.5); var P:=2.*(r.size.x+r.size.y); ripple+=dt
+	var r:=IN.grow(RW*.5); var P:=2.*(r.size.x+r.size.y); ripple+=dt; swell=lerpf(swell,1.+dk*1.1+(1.6 if gold_river==2. else 0.),dt*.8); water.set_shader_parameter("tm",ripple); water.set_shader_parameter("amp",swell)
 	for b in boats:
-		b[1]=fposmod(b[1]+dt*b[2]*4.5/P,1.); var p:=loop_at(r,b[1]*P); var q:=loop_at(r,fposmod(b[1]*P+b[2]*9.,P)); b[0].position=Vector3(p.x,WL-.02+sin(ripple*1.3+b[1]*40.)*.07,p.y); b[0].rotation=Vector3(sin(ripple*1.1+b[1]*9.)*.03,atan2(q.x-p.x,q.y-p.y),sin(ripple*.9+b[1]*20.)*.04)
+		b[1]=fposmod(b[1]+dt*b[2]*4.5/P,1.); var p:=loop_at(r,b[1]*P); var q:=loop_at(r,fposmod(b[1]*P+b[2]*9.,P)); b[0].position=Vector3(p.x,WL-.02+wave(p.x,p.y),p.y); b[0].rotation=Vector3(sin(ripple*1.1+b[1]*9.)*.03,atan2(q.x-p.x,q.y-p.y),sin(ripple*.9+b[1]*20.)*.04)
 func loop_at(r:Rect2,s:float)->Vector2:
 	if s<r.size.x: return r.position+Vector2(s,0)
 	s-=r.size.x
@@ -200,23 +309,26 @@ func loop_at(r:Rect2,s:float)->Vector2:
 	if s<r.size.x: return r.end-Vector2(s,0)
 	return Vector2(r.position.x,r.end.y-(s-r.size.x))
 func on_water(p:Vector3)->bool:
-	var q:=Vector2(p.x,p.z); return not IN.has_point(q) and IN.grow(RW).has_point(q)
+	var q:=Vector2(p.x,p.z); if IN.has_point(q): return false
+	for r in LAND: if r.has_point(q): return false
+	if SETU.has_point(q): return false
+	return isle2_d(q)<0. and not PIER.has_point(q)
 func build(mm)->void:
 	m=mm; noise=load("res://noise.png"); body=StaticBody3D.new(); body.collision_layer=1; add_child(body)
 	ground=sm("ground",""); water=sm("water",""); tower=sm("tower",""); shop=sm("shop",""); mats["wall_t"]=tower; mats["shop"]=shop; mats["clear"]=clear_glass()
 	sky_setup()
 	# --- land and the river that surrounds the city
-	var I:=IN; var O:=I.grow(RW); var F:=Rect2(-1300,-1300,2800,2700)
-	flat(I.position.x,I.position.y,I.end.x,I.end.y,0.,ground); flat(O.position.x-5,O.position.y-5,O.end.x+5,O.end.y+5,WL,water); river_side()
-	flat(F.position.x,F.position.y,F.end.x,O.position.y,0,ground); flat(F.position.x,O.end.y,F.end.x,F.end.y,0,ground); flat(F.position.x,O.position.y,O.position.x,O.end.y,0,ground); flat(O.end.x,O.position.y,F.end.x,O.end.y,0,ground)
+	var I:=IN; var O:=I.grow(RW)
+	flat(I.position.x,I.position.y,I.end.x,I.end.y,0.,ground); sea_make(); river_side()
+	for r in LAND: flat(r.position.x,r.position.y,r.end.x,r.end.y,0.,ground)
 	var st:=material("stone")
-	for r in [[I,1.],[O,-1.]]:
-		var a:Vector2=r[0].position; var b:Vector2=r[0].end; var s:float=r[1]*3.
-		var A:=[Vector3(a.x,0,a.y),Vector3(b.x,0,a.y),Vector3(b.x,0,b.y),Vector3(a.x,0,b.y)]; var B:=[Vector3(a.x-s,-1.9,a.y-s),Vector3(b.x+s,-1.9,a.y-s),Vector3(b.x+s,-1.9,b.y+s),Vector3(a.x-s,-1.9,b.y+s)]
+	for r in [I]+LAND:
+		var a:Vector2=r.position; var b:Vector2=r.end; var s:=5.
+		var A:=[Vector3(a.x,0,a.y),Vector3(b.x,0,a.y),Vector3(b.x,0,b.y),Vector3(a.x,0,b.y)]; var B:=[Vector3(a.x-s,-3.2,a.y-s),Vector3(b.x+s,-3.2,a.y-s),Vector3(b.x+s,-3.2,b.y+s),Vector3(a.x-s,-3.2,b.y+s)]
 		for i in 4: var k:=(i+1)%4; quad(A[k],A[i],B[i],B[k],st)
 	box(Vector3(I.get_center().x,-5,I.get_center().y),Vector3(I.size.x,10,I.size.y))
-	for r in [Rect2(F.position.x,F.position.y,F.size.x,O.position.y-F.position.y),Rect2(F.position.x,O.end.y,F.size.x,F.end.y-O.end.y),Rect2(F.position.x,O.position.y,O.position.x-F.position.x,O.size.y),Rect2(O.end.x,O.position.y,F.end.x-O.end.x,O.size.y)]: box(Vector3(r.get_center().x,-5,r.get_center().y),Vector3(r.size.x,10,r.size.y))
-	box(Vector3(O.get_center().x,WL-5.,O.get_center().y),Vector3(O.size.x,10,O.size.y)) # Sheru walks on water
+	for r in LAND: box(Vector3(r.get_center().x,-5,r.get_center().y),Vector3(r.size.x,10,r.size.y))
+	var pc:=CollisionShape3D.new(); var pw:=WorldBoundaryShape3D.new(); pw.plane=Plane(Vector3.UP,WL); pc.shape=pw; sea_body=StaticBody3D.new(); sea_body.collision_layer=body.collision_layer; sea_body.collision_mask=0; add_child(sea_body); sea_body.add_child(pc) # Sheru walks on water, as far as he likes
 	put("bridge",Vector3(0,0,493)); put("bridge",Vector3(-333,0,210),PI/2)
 	box(Vector3(0,-.5,493),Vector3(16,1.02,74)); box(Vector3(-333,-.5,210),Vector3(74,1.02,16))
 	flat(-7.4,462,7.4,524,.03,ground2()); flat(-364,202.6,-302,217.4,.03,ground2())
@@ -262,9 +374,10 @@ func build(mm)->void:
 	for q in 7: for s in [1,-1]: palms.append(xf(Vector3(s*11,0,-32-q*9 if q<2 else -78-(q-2)*4.5),R.randf()*TAU,1.05)); trees.append(xf(Vector3(s*(30+q*7),0,-38),R.randf()*TAU,1.2)); trees.append(xf(Vector3(s*(44+q*5),0,-168+R.randf()*10),0,1.4)); bushes.append(xf(Vector3(s*(16+q*8),0,-29),0,1.4))
 	for q in 70: var s:=1 if q%2 else -1; trees.append(xf(Vector3(s*R.randf_range(95,285),0,R.randf_range(-215,-20)),R.randf()*TAU,R.randf_range(1,1.9)))
 	for q in 230: 
-		var a:=R.randf()*TAU; var p:=Vector3(105+cos(a)*R.randf_range(560,900),0,115+sin(a)*R.randf_range(480,800))
-		if IN.grow(RW+8).has_point(Vector2(p.x,p.z)) or absf(p.x)<14 or absf(p.z-210)<14: continue
-		trees.append(xf(p,a,R.randf_range(1.4,2.8)))
+		var a:=R.randf()*TAU; var l:Rect2=LAND[q%2].grow(-7.); var p:=Vector3(l.position.x+R.randf()*l.size.x,0,l.position.y+R.randf()*l.size.y); var big:=R.randf_range(.9,1.7)
+		if q>43 or absf(p.x)<14 or p.x<0. and p.z<500. and absf(p.z-210)<14: continue
+		if q%4==0: palms.append(xf(p,a,big*.8))
+		else: trees.append(xf(p,a,big))
 	for q in 36: var a:=TAU*q/36.; var p:=Vector2(cos(a),sin(a)); var k:=1./maxf(absf(p.x)/(IN.size.x/2-9),absf(p.y)/(IN.size.y/2-9)); var c:=IN.get_center()+p*k; if absf(c.x)>16 and absf(c.y-210)>16 and c.x<430: palms.append(xf(Vector3(c.x,0,c.y),a,1.25))
 	posts(trees,.24,3.,3.75,1.6); posts(palms,.24,7.6,7.6,1.1); posts(lamps,.13,6.,0.,0.)
 	scatter("palm",palms,[],true); scatter("tree",trees,[],true); scatter("bush",bushes,[],false); scatter("lamp",lamps,[],false,420.)
@@ -279,14 +392,13 @@ func build(mm)->void:
 		scatter("t%d"%t,tw[t],tc[t])
 	put("chai",Vector3(21,0,14.5),0); put("chai",Vector3(-49,0,224.5),PI)
 	put("terminal",Vector3(345,0,105),PI/2); room("terminal",Vector3(345,0,105),PI/2,Vector3(30,5,8),Vector3(0,5,0))
-	var hl:=[]
-	for q in 26: var a:=TAU*q/26.; hl.append(Transform3D(Basis(Vector3.UP,-a+PI/2).scaled(Vector3(R.randf_range(1.2,1.9),R.randf_range(1.2,2.9),1.5)),Vector3(105+cos(a)*1050,-3,115+sin(a)*980)))
-	material("stone"); var hm:=mesh_of("w_hill"); var gm:=StandardMaterial3D.new(); gm.albedo_color=Color("44592f"); gm.roughness=1; gm.resource_name="!hill"; mats["!!hill"]=gm; hm.surface_set_material(0,gm); scatter("hill",hl,[],false)
+	for s in [1,-1]: put("statue",Vector3(s*24.,0,612),0.)
+	put("statue",Vector3(-462,0,210),PI/2); isles_make(); isle2_make()
 	var cm:=mesh_of("w_coin")
 	for q in 46:
 		var c:=MeshInstance3D.new(); c.mesh=cm; c.cast_shadow=0; add_child(c); var i:=R.randi_range(-4,4)*70; var z:=R.randf_range(0,420); c.position=Vector3(i+R.randf_range(-5,5),1.2,z) if q%2 else Vector3(R.randf_range(-280,280),1.2,R.randi_range(0,6)*70+R.randf_range(-5,5))
 		if q%6==0: c.position.y=R.randf_range(20,70)
-		coins.append(c)
+		c.visibility_range_end=260.; coins.append(c)
 func ground2()->Material:
 	var s:=StandardMaterial3D.new(); s.albedo_color=Color(.1,.1,.108); s.roughness=.85; return s
 func xf(p:Vector3,ry:float,s:float)->Transform3D: return Transform3D(Basis(Vector3.UP,ry).scaled(Vector3.ONE*s),p)
@@ -331,8 +443,8 @@ func tick(dt:float,cam:Vector3)->void:
 	for q in ["fused","fusedleaf"]: material(q).set_shader_parameter("night",night)
 	for v in m.vehicles: v.pm.set_shader_parameter("night",night)
 	for q in [["top",top],["hor",hor],["suncol",sc],["sund",sd],["night",night],["cloud",cl],["dark",dk]]: sky.set_shader_parameter(q[0],q[1])
-	for q in [ground,water,tower,shop]: q.set_shader_parameter("night",maxf(night,.85 if lights_on else dk*.45))
-	ground.set_shader_parameter("wet",wet); ground.set_shader_parameter("snow",snow)
+	water.set_shader_parameter("hor",hor); water.set_shader_parameter("top",top); for q in [ground,water,tower,shop,isle_mat]: q.set_shader_parameter("night",maxf(night,.85 if lights_on else dk*.45))
+	for q in [ground,isle_mat]: q.set_shader_parameter("wet",wet); q.set_shader_parameter("snow",snow)
 	var md:=Vector3(-sd.x,.75,-sd.z).normalized(); var ld:=sd if night<.6 else md; ld.y=maxf(ld.y,.16); sun.look_at_from_position(ld*10.,Vector3.ZERO)
 	sun.light_color=sc.lerp(Color("8fa8e8"),smoothstep(.55,.7,night)); sun.light_energy=(lerpf(1.2,0.,smoothstep(.0,.6,night)) if night<.6 else .5*smoothstep(.6,1.,night))*(1.-dk*.72)+flash*2.
 	env.ambient_light_color=Color("c9d3e6").lerp(Color("8494c4"),night); env.ambient_light_energy=lerpf(.72,1.75,night)+flash; env.fog_light_color=hor; env.fog_density=fogd; env.background_energy_multiplier=1.
@@ -340,10 +452,12 @@ func tick(dt:float,cam:Vector3)->void:
 	material("light").emission_energy_multiplier=lerpf(.8,3.2,night)
 
 func surface(p:Vector3)->String:
-	if on_water(p) and p.y<.2: return "water"
+	if on_water(p) and p.y<-.55: return "water"
+	for v in m.vehicles: if v.kind=="boat" and Vector2(v.global_position.x-p.x,v.global_position.z-p.z).length()<v.hs.z+.5: return "wood"
 	if indoors(p): return "wood" if here!=null else "stone"
+	var q:=Vector2(p.x,p.z); if on_water(p) and p.y>.6: return "grass"
+	if q.y>632.: return "stone" if SETU.has_point(q) or absf(q.x)<9. and q.y<1242. or absf(q.x)<34. and q.y>1222. and q.y<1290. or p.y>.6 else ("wood" if PIER.has_point(q) else "grass")
 	if p.y>.6: return "stone"
-	var q:=Vector2(p.x,p.z)
 	if q.x>-80. and q.x<80. and q.y>-192. and q.y<-24.:
 		return "stone" if (absf(q.x)<8. and q.y>-104.) or Vector2(q.x,q.y+62.).length()<21. or (q.y<-78. and q.y>-101. and absf(q.x)<66.) or p.y>.25 else "grass"
 	if q.x>-290.5 and q.x<290.5 and q.y>-10.5 and q.y<430.5:

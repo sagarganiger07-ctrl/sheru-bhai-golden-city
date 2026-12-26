@@ -2,7 +2,7 @@
 
 # Sheru Bhai's Golden City
 
-A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4.5**. You play Sheru Bhai, a white lion in a white suit, in a golden city with a river all round it.
+A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4.5**. You play Sheru Bhai, a white lion in a white suit, in a golden city with an endless river all round it, and a second, golden island at the end of a long stone bridge.
 
 **Play now, no install:** https://sheru-bhai-golden-city.vercel.app
 **Android app:** use the "Get the Android app" button on that page.
@@ -13,15 +13,22 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 |---|---|
 | ![Night](docs/night.jpg) | ![Home](docs/family-home.jpg) |
 
+| Golden Island | On the endless river |
+|---|---|
+| ![Golden Island](docs/golden-island.jpg) | ![Speedboat](docs/speedboat.jpg) |
+
 ## What you can do
 - Walk, run and jump, drive cars and bikes, and fly every one of them, plus helicopters and jets
-- Driving buttons as in other racing games: arrows, gas and brake pedals, nitro, horn, and a speed dial; the fastest car reaches about 400 km/h, and 560 with nitro
+- Driving buttons as in other racing games: arrows, gas and brake pedals, nitro, horn, and a speed dial; every vehicle has its own top speed, from 208 km/h for the 1938 classic to 504 km/h for the hypercar, before nitro
+- Board a jet ski, a speedboat, a yacht or a river steamer, and steer it over water that never ends
+- Cross Ram Setu, the stone bridge, to the Golden Island with its palace, throne, beach and pier
 - Trees, palms and lamp posts are solid
 - His son rides along in every car, bike, helicopter and plane
 - A fall from the sky looks like one: he lies on the wind, then rolls or lands on one knee
 - Bullets fly straight and can be seen; cars smoke, burn, explode and stay as burnt wrecks
 - Walk inside homes, shops and towers, with lifts, chairs and stairs
-- Control time, weather, traffic and police from Sheru's phone
+- Control time, weather, traffic, police, cars and boats from Sheru's phone, and send short messages in its Chat
+- Money, time, weather, settings and the chat are kept on the device for the next visit
 - Hear the animals greet you in Hindi, clearly: everything else gets quieter while someone speaks
 - Race through rings in the sky, or bid at the Golden Auction
 - Police come only after a crime, and nothing can hurt Sheru Bhai
@@ -31,9 +38,9 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 |---|---|---|
 | Move, look | WASD, mouse | left thumb, right side |
 | Jump, run | Space, Shift | picture buttons; the circle alone only walks |
-| Drive | WASD, C for nitro, H for the horn | arrows, pedals, nitro and horn |
+| Drive, steer a boat | WASD, C for nitro, H for the horn | arrows, pedals, nitro and horn |
 | Enter, fly | E, F | picture buttons |
-| Phone, guns, song | P, Q, M | picture buttons |
+| Phone, guns, dialogues | P, Q, M | picture buttons |
 
 ## Folders
 | Folder | What is in it |

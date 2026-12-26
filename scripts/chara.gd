@@ -5,7 +5,7 @@ const N:=["hips","spine","head","armL","foreL","armR","foreR","legL","shinL","le
 func setup(w,n:String)->Chara:
 	world_=w; var s:Node3D=w.scene(n); add_child(s); body=s; body_t=s.transform; sk=s.find_children("*","Skeleton3D",true,false)[0]; mesh=s.find_children("*","MeshInstance3D",true,false)[0]
 	for k in N: b[k]=sk.find_bone(k); cur[k]=Quaternion.IDENTITY
-	st_=STYLE.get(n,STYLE[""]); skirt=n in ["lioness","elder","snake_lady"]; photo=n=="sheru" or n=="cub"; hipy=sk.get_bone_rest(b.hips).origin.y; sc=hipy/.98
+	st_=STYLE.get(n,STYLE[""]); skirt=n in ["lioness","elder","snake_lady","tigress"]; photo=n=="sheru" or n=="cub"; hipy=sk.get_bone_rest(b.hips).origin.y; sc=hipy/.98
 	ank=sk.get_bone_rest(b.hips).origin+sk.get_bone_rest(b.legL).origin+sk.get_bone_rest(b.shinL).origin+(Vector3(.06,-.4,.035)*(1. if n=="sheru" else .5) if photo else Vector3(0,-.42,.03)*sc)
 	return self
 func e(x:float,y:=0.,z:=0.)->Quaternion: return Quaternion.from_euler(Vector3(x,y,z))
@@ -16,7 +16,7 @@ func arm(side:float,up:Vector3,fo:Vector3)->Array:
 # ---- how everybody walks ----
 # Each step is planned from the ground up: while a foot carries weight it stays exactly where it was put, so nobody slides.
 # sway: hips from side to side, swing: arms, bounce: up and down, stride: length of a step, lift: height of the foot, wide: feet apart, chin: head held up
-const STYLE:={"":[1.,1.,1.,1.,1.,1.,0.],"sheru":[1.25,1.1,.8,1.04,.9,1.,-.07],"cub":[1.1,1.35,1.5,1.,1.3,1.,-.07],"elephant":[1.7,.7,.7,.92,.7,1.35,0.],"pol_elephant":[1.6,.7,.7,.92,.7,1.35,0.],"rhino":[1.5,.75,.8,.94,.7,1.3,.05],"pol_rhino":[1.4,.8,.8,.95,.75,1.25,.04],"hippo":[1.8,.7,.8,.9,.65,1.35,0.],"bear":[1.7,.8,.9,.95,.75,1.3,.04],"pol_bear":[1.5,.8,.8,.95,.75,1.25,.03],"bull":[1.3,.9,.9,1.,.8,1.25,.06],"rabbit":[.7,1.2,2.4,.9,1.8,.8,-.04],"rooster":[1.,.4,1.,.88,1.9,.8,-.1],"peacock":[1.3,.6,.7,.92,1.4,.6,-.14],"cat":[1.5,.8,.7,1.06,.9,.35,-.05],"leopard":[1.4,1.,.7,1.08,.9,.5,0.],"lioness":[1.7,.75,.7,.9,.8,.4,-.05],"snake_lady":[1.9,.7,.6,.9,.7,.35,-.06],"elder":[.7,.45,.5,.72,.5,.9,.12],"giraffe":[.9,.9,1.2,1.12,1.1,.9,-.06],"monkey":[1.6,1.6,1.6,.92,1.3,1.3,.05],"cobra":[2.1,.5,.4,.92,.6,.4,-.08],"snake_man":[1.8,.6,.5,.95,.7,.5,-.04],"wolf":[1.,1.1,.9,1.05,.9,.8,.08],"pol_wolf":[1.,1.1,.9,1.05,.9,.8,.05]}
+const STYLE:={"":[1.,1.,1.,1.,1.,1.,0.],"sheru":[1.25,1.1,.8,1.04,.9,1.,-.07],"cub":[1.1,1.35,1.5,1.,1.3,1.,-.07],"elephant":[1.7,.7,.7,.92,.7,1.35,0.],"pol_elephant":[1.6,.7,.7,.92,.7,1.35,0.],"rhino":[1.5,.75,.8,.94,.7,1.3,.05],"pol_rhino":[1.4,.8,.8,.95,.75,1.25,.04],"hippo":[1.8,.7,.8,.9,.65,1.35,0.],"bear":[1.7,.8,.9,.95,.75,1.3,.04],"pol_bear":[1.5,.8,.8,.95,.75,1.25,.03],"bull":[1.3,.9,.9,1.,.8,1.25,.06],"rabbit":[.7,1.2,2.4,.9,1.8,.8,-.04],"rooster":[1.,.4,1.,.88,1.9,.8,-.1],"peacock":[1.3,.6,.7,.92,1.4,.6,-.14],"cat":[1.5,.8,.7,1.06,.9,.35,-.05],"leopard":[1.4,1.,.7,1.08,.9,.5,0.],"lioness":[1.7,.75,.7,.9,.8,.4,-.05],"snake_lady":[1.9,.7,.6,.9,.7,.35,-.06],"elder":[.7,.45,.5,.72,.5,.9,.12],"giraffe":[.9,.9,1.2,1.12,1.1,.9,-.06],"monkey":[1.6,1.6,1.6,.92,1.3,1.3,.05],"cobra":[2.1,.5,.4,.92,.6,.4,-.08],"snake_man":[1.8,.6,.5,.95,.7,.5,-.04],"gorilla":[1.7,1.2,1.,.92,.75,1.35,.08],"guard_gorilla":[1.4,.9,.8,.95,.75,1.3,.05],"guard_rhino":[1.35,.8,.7,.95,.75,1.3,.03],"panda":[1.9,.9,1.2,.88,.8,1.3,.02],"koala":[1.4,1.2,1.6,.9,1.2,1.1,0.],"camel":[.9,.7,1.3,1.1,1.1,.9,-.05],"parrot":[1.2,.5,1.2,.9,1.7,.8,-.08],"buffalo":[1.4,.8,.9,.96,.8,1.3,.06],"hyena":[1.1,1.3,1.3,.98,1.,.9,.1],"tigress":[1.7,.75,.7,.9,.8,.4,-.05],"wolf":[1.,1.1,.9,1.05,.9,.8,.08],"pol_wolf":[1.,1.1,.9,1.05,.9,.8,.05]}
 var st_:Array=STYLE[""]; var skirt:=false; var stepped:=false; var mdir:=Vector2(0,1); var lw:=0.; var half:=false; var speaking:=0.; var ank:=Vector3.ZERO
 func stride()->float: # in a saree the steps are shorter and quicker
 	return (1. if not skirt else lerpf(1.,.6,clampf((spd-2.2)/3.,0.,1.)))*(lerpf(1.02,1.34,clampf(spd/2.2,0.,1.))*sc*st_[3] if spd<2.2 else lerpf(1.34,3.7,clampf((spd-2.2)/7.3,0.,1.))*lerpf(sc,1.,.0)*lerpf(st_[3],1.,.5))
@@ -52,6 +52,7 @@ func animate(dt:float)->void:
 			shot=maxf(0,shot-dt*9.); var long:=gun_kind!="pistol"; T.spine=e(br+.04,-.5 if long else 0.); T.head=e(-aim_pitch*.45,.42 if long else 0.)
 		"ride": T.legL=e(-1.45,0,.22); T.legR=e(-1.45,0,-.22); T.shinL=e(1.5); T.shinR=e(1.5); T.spine=e(lean); T.head=e(-lean*.8+br); T.tail=e(-.9)
 		"drive": T.spine=e(lean+br*.5); T.head=e(.04,sin(t*.5)*.12); T.legL=e(-1.5); T.legR=e(-1.5)
+		"helm": T.spine=e(.07+br); T.head=e(-.03,sin(t*.45)*.22); T.legL=e(.04,0,.09 if not photo else 0.); T.legR=e(-.06,0,-.09 if not photo else 0.)
 		"throne":
 			T.legL=e(-1.45,.1,.1); T.legR=e(-1.45,-.1,-.1); T.shinL=e(1.5); T.shinR=e(1.5); y=-.42; T.armL=e(-.5,0,.35); T.armR=e(-.5,0,-.35); T.foreL=e(-.9); T.foreR=e(-.9)
 		"air": # going up: one knee high, arms thrown forward. Coming down: legs reach for the ground, arms out
@@ -94,6 +95,8 @@ func animate(dt:float)->void:
 	if seated:
 		for h in ik: reach(h,ik[h],1.)
 		return
+	if pose=="helm":
+		for h in ik: reach(h,ik[h],1.)
 	if pose=="throne":
 		for sd in [1.,-1.]: reach("handL" if sd>0 else "handR",Vector3(sd*.2,hp.y+.15,.36),1.)
 	if pose=="phone": # looks at the phone in his hand

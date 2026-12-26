@@ -220,6 +220,18 @@ def H_snake(s,c='6f9c3c',c2='f0e2a0',hood=False,girl=False,mad=False):
     if hood: s.ell((0,.05,-.13),(.24,.03,.24),'4a3a24',k=.03); s.ell((0,.02,-.14),(.13,.02,.2),'dcc070',k=.01)
     if girl:
         s.ell((.0,.03,.1),(.13,.12,.06),'c83a6a',k=.01); s.ell((.07,.0,.16),(.05,.025,.035),'f05a8a',k=.006,mir=True); s.ell((0,.0,.155),(.02,.02,.02),GOLD,k=.004)
+def H_panda(s): head_at(s,1.17,1.71); snout(s,'f6f3ec','fdfbf6',.08,.082,.058,-.035,(.155,.15,.15),nose='1c1a1c',nw=.03); ears(s,'round','1c1a1e','2c2a2e',.125,.135); s.ell((.062,-.115,.03),(.045,.03,.05),'1c1a1e',k=.012,rot=(0,0,0),mir=True); eyes(s,-.128,.036,.06,'5a3a1a',.024)
+def H_gorilla(s):
+    head_at(s,1.2,1.71); c='26262b'; f='4a4850'; s.ell((0,.04,.05),(.14,.15,.15),c,k=.03); s.ell((0,.06,.13),(.085,.1,.075),c,k=.05); s.ell((0,-.1,.075),(.115,.045,.03),f,k=.02); s.ell((0,-.115,-.06),(.1,.075,.07),f,k=.03); s.ell((.028,-.175,-.03),(.026,.02,.018),'333238',k=.01,mir=True); s.ell((.15,.02,.02),(.02,.03,.04),f,k=.01,mir=True)
+    s.path([(-.055,-.168,-.085),(0,-.185,-.092),(.055,-.168,-.085)],.005,.005,'141216',k=.001); eyes(s,-.128,.035,.05,'a8642a',.021)
+def H_camel(s): s.cone((0,.05,1.48),(0,.0,1.76),.092,.08,'c99a5e','head',.03); head_at(s,1.08,1.84); snout(s,'c99a5e','e6c896',.24,.076,.062,-.06,(.105,.13,.115),nose='6b4630'); ears(s,'side','c99a5e',x=.085,z=.1); s.ell((0,.02,.115),(.1,.11,.05),'8a5a2c',k=.03); s.ell((0,-.2,-.09),(.05,.06,.035),'e6c896',k=.02); eyes(s,-.09,.045,.08,'3a2212',.024)
+def H_koala(s): head_at(s,1.12,1.69); snout(s,'9aa0a8','e6e6e6',.05,.075,.055,-.04,(.14,.14,.14),nose='26242a',nw=.02); s.ell((0,-.168,.0),(.03,.028,.05),'26242a',k=.006); ears(s,'round','9aa0a8','f0e6e6',.165,.09,.02,.13); s.ell((.17,.0,.09),(.06,.035,.065),'b4b9c0',k=.02,mir=True); eyes(s,-.122,.04,.068,'3a2414',.022)
+def H_parrot(s):
+    head_at(s,1.05,1.75); c='1f9a4a'; s.cone((0,.01,-.24),(0,.01,-.02),.12,.1,c,k=.03); s.ell((0,.0,.02),(.115,.125,.115),c,k=.03); s.ell((0,-.05,.085),(.085,.07,.045),'e8b820',k=.02); s.ell((.07,-.07,.02),(.045,.035,.045),'f6f2ea',k=.012,mir=True)
+    s.path([(0,-.09,.04),(0,-.185,.03),(0,-.215,-.03),(0,-.19,-.075)],.048,.008,'d8342a',k=.01); s.cone((0,-.09,-.03),(0,-.15,-.055),.034,.012,'b02a22',k=.008); [s.cone((0,.03+i*.03,.12),(0,.1+i*.045,.25-i*.03),.024,.006,'e8b820' if i%2 else 'd8342a',k=.01) for i in range(3)]; eyes(s,-.098,.03,.075,'2a1a10',.02)
+def H_buffalo(s): head_at(s,1.2,1.72); g='3a3230'; snout(s,g,'6a5c58',.16,.105,.085,-.075,(.15,.155,.15),nose='1a1718',nw=.034); ears(s,'side',g,x=.13,z=.06); s.ell((0,-.05,.13),(.13,.08,.05),'8a7a68',k=.03); horns(s,[(.09,-.02,.14),(.22,.02,.1),(.31,.03,.17),(.29,.03,.28)],.045,.01,'8a7a68'); shades(s,-.135,.045,.062,False)
+def H_hyena(s): head_at(s,1.08,1.72); snout(s,'b08a5a','5a4636',.14,.08,.052,-.05,(.13,.135,.13)); ears(s,'round','8a6a44','4a382c',.115,.135); [s.cone((0,.0+i*.045,.13-i*.012),(0,.045+i*.055,.23-i*.03),.034,.008,'3a2c22',k=.015) for i in range(5)]; eyes(s,-.108,.045,.06,'c88a20',.024)
+def H_tigress(s): head_at(s,1.08,1.72); cat(s,'ee9034','fff4e4','8a4a42'); s.ell((.13,.0,-.04),(.05,.07,.08),'fff4e4',k=.02,mir=True); eyes(s,-.112,.045,.06,'3a9a4a',.027); s.ell((0,-.138,.085),(.009,.006,.009),'c01a2a',k=.001); s.ell((.145,-.02,-.075),(.012,.012,.03),GOLD,k=.003,mir=True); s.ell((.1,.03,.13),(.05,.03,.045),'f6f2ea',k=.01)
 def pol(h,z=.16,y=0,w=1.):
     def f(s): h(s); hat(s,z,y,w=w)
     return f
@@ -259,6 +271,16 @@ CH={ # name:(head fn, body kwargs, scale, tint, tris)
 'snake_man':(lambda s:H_snake(s),dict(top='e0a030',legs='3a4a6a',skin='6f9c3c',style='shirt',bulk=.92,tail=('6f9c3c',None,1.8)),1,None,6000),
 'snake_lady':(lambda s:H_snake(s,'84b04c','f6ebb4',girl=True),dict(top='d8447a',legs='d8447a',skin='84b04c',style='saree',shoe='e8b02c',bulk=.92),.96,None,7000),
 'cobra':(lambda s:H_snake(s,'5a4a30','dcc070',hood=True),dict(top='17171b',legs='26262b',skin='5a4a30',style='hoodie',tail=('5a4a30',None,1.8)),1,None,6500),
+'panda':(H_panda,dict(top='2a6a9a',legs='26262b',skin='1c1a1e',style='hoodie',bulk=1.22,belly=.05),1.02,None,6000),
+'gorilla':(H_gorilla,dict(top='e8892a',legs='26262b',skin='26262b',style='shirt',short=True,bulk=1.36),1.08,None,6000),
+'camel':(H_camel,dict(top='f4f0e4',legs='f4f0e4',skin='c99a5e',style='shirt',bulk=1.),1.08,None,6000),
+'koala':(H_koala,dict(top='d8b02a',legs='3a4a6a',skin='9aa0a8',style='hoodie',bulk=.98),.8,None,5500),
+'parrot':(H_parrot,dict(top='c8342a',legs='1a3a7a',skin='1f9a4a',style='shirt',short=True,bulk=.95,tail=('1f9a4a','d8342a',1.4)),.92,None,6000),
+'buffalo':(H_buffalo,dict(top='5a2a7a',legs='1a1a1e',skin='3a3230',style='jacket',shirt='f0e8d8',bulk=1.3),1.08,None,6000),
+'hyena':(H_hyena,dict(top='6a7a2a',legs='2a2a30',skin='b08a5a',style='jacket',shirt='1a1a1e',tail=('b08a5a','3a2c22',1)),.98,spots('b08a5a','5a4230',.05),6000),
+'tigress':(H_tigress,dict(top='1a8a7a',legs='1a8a7a',skin='ee9034',style='saree',shoe='e8b02c',bulk=.94),.97,stripes('ee9034'),7000),
+'guard_rhino':(H_rhino,dict(P_,top='17181c',legs='121317',skin='8b8a90',bulk=1.28),1.08,None,6000),
+'guard_gorilla':(lambda s:(H_gorilla(s),shades(s,-.15,.04,.055,False)),dict(P_,top='17181c',legs='121317',skin='26262b',bulk=1.36),1.1,None,6000),
 'pol_tiger':(pol(H_tiger,.155),dict(P_,skin='ec8426',bulk=1.12),1.02,stripes('ec8426'),6000),
 'pol_rhino':(pol(H_rhino,.17,.03,1.05),dict(P_,skin='8b8a90',bulk=1.28),1.06,None,6000),
 'pol_bear':(pol(H_bear,.165,.02,1.05),dict(P_,skin='70401f',bulk=1.28,belly=.04),1.08,None,6000),

@@ -73,11 +73,11 @@ class R(W):
     def at(w,x,y,f):
         a=math.radians(f); return lambda p,q,z:(x+p*math.cos(a)-q*math.sin(a),y+p*math.sin(a)+q*math.cos(a),z)
     def sofa(w,x,y,f=0,n=3,m='sofa',z=0,seat=True):
-        P=w.at(x,y,f); L=.8*n+.5; w.box(P(0,0,z+.26),(L,.95,.36),m,False,.07,f); w.box(P(0,.4,z+.62),(L,.26,.72),m,False,.09,f)
+        P=w.at(x,y,f); L=.8*n+.5; w.box(P(0,0,z+.21),(L,.95,.30),m,False,.07,f); w.box(P(0,.4,z+.56),(L,.26,.76),m,False,.09,f)
         for s in(1,-1): w.box(P(s*(L/2-.12),0,z+.42),(.26,.98,.5),m,False,.08,f)
-        for i in range(n): c=(i-(n-1)/2)*.8; w.box(P(c,-.08,z+.5),(.77,.74,.18),m,False,.06,f); w.box(P(c+.05,.2,z+.76),(.46,.16,.4),['gold','navy','red'][i%3] if m!='red' else 'gold',False,.06,f)
+        for i in range(n): c=(i-(n-1)/2)*.8; w.box(P(c,-.08,z+.42),(.77,.74,.18),m,False,.06,f); w.box(P(c+.05,.2,z+.68),(.46,.16,.4),['gold','navy','red'][i%3] if m!='red' else 'gold',False,.06,f)
         w.solid(P(0,.05,z+.35),(L,.95,.7),f)
-        if seat: q=P(0,-.05,z+.59); w.seats.append([q[0],q[2],-q[1],f])
+        if seat: q=P(0,-.05,z+.51); w.seats.append([q[0],q[2],-q[1],f])
     def table(w,x,y,sx,sy,h=.75,m='wood',z=0,f=0,leg='gold',col=True):
         P=w.at(x,y,f); w.box(P(0,0,z+h),(sx,sy,.07),m,False,.02,f); [w.cyl(P(a*(sx/2-.1),b*(sy/2-.1),z),P(a*(sx/2-.1),b*(sy/2-.1),z+h),.035,.035,leg,6) for a in(1,-1) for b in(1,-1)]
         if col: w.solid(P(0,0,z+h/2),(sx,sy,h),f)
