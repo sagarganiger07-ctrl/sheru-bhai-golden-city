@@ -25,6 +25,7 @@ const LOOK:={ # colours over time, size at birth and at the end, seconds, speed,
 "smoke":[["3a302800","2c2724dd","2b2928c4","3c3a3988","55555500"],2.6,7.8,3.6,4.6,2.8,false],
 "dust":[["c9b58e00","cbb893aa","cfc0a266","d8ccb400"],.7,3.2,1.1,6.5,.3,false],
 "flame":[["ffe9a000","ffb937ff","f56a12ee","9a300a66","30201800"],1.7,.6,.85,.7,4.2,true],
+"spray":[["ffffff00","f4fbffcc","e6f3f866","ffffff00"],1.1,3.4,.9,6.,-3.,false],
 "trail":[["40383200","332e2bbb","3f3c3b88","5a585700"],.85,3.6,2.8,.5,2.6,false]}
 func cloud(k:String,n:int,wide:float)->CPUParticles3D:
 	var o:Array=LOOK[k]; var q:=base(n,o[3]); q.direction=Vector3.UP; q.spread=180. if k in ["fire","smoke","flash","dust"] else 25.; q.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE; q.emission_sphere_radius=wide; q.initial_velocity_min=o[4]*.25; q.initial_velocity_max=o[4]; q.damping_min=o[4]*.9; q.damping_max=o[4]*1.4; q.gravity=Vector3(0,o[5],0)
@@ -65,6 +66,11 @@ func ring(p:Vector3,k:float)->void:
 	var q:MeshInstance3D=take("ring",func():
 		var o:=MeshInstance3D.new(); o.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; var t:=TorusMesh.new(); t.inner_radius=.82; t.outer_radius=1.; t.rings=28; t.ring_segments=4; o.mesh=t; var mt:=StandardMaterial3D.new(); mt.shading_mode=0; mt.transparency=1; o.material_override=mt; o.cast_shadow=0; add_child(o); count+=1; return o)
 	var mt2:StandardMaterial3D=q.material_override; mt2.albedo_color=Color(1.,.86,.6,.55); q.global_position=Vector3(p.x,.12,p.z); q.scale=Vector3(1,.12,1); var tw:=create_tween().set_parallel(); tw.tween_property(q,"scale",Vector3(9.*k,.12,9.*k),.38).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(mt2,"albedo_color:a",0.,.38); tw.chain().tween_callback(give.bind(q))
+# a ring that runs outward over the water
+func wave_ring(p:Vector3,k:float)->void:
+	var q:MeshInstance3D=take("wring",func():
+		var o:=MeshInstance3D.new(); o.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; var t:=TorusMesh.new(); t.inner_radius=.93; t.outer_radius=1.; t.rings=36; t.ring_segments=4; o.mesh=t; var mt:=StandardMaterial3D.new(); mt.shading_mode=0; mt.transparency=1; o.material_override=mt; o.cast_shadow=0; add_child(o); count+=1; return o)
+	var mt2:StandardMaterial3D=q.material_override; mt2.albedo_color=Color(.9,.97,1.,.2); q.global_position=p; q.scale=Vector3(.4,.06,.4); var r:=1.6+k*1.9; var tw:=create_tween().set_parallel(); tw.tween_property(q,"scale",Vector3(r,.05,r),.8+k*.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(mt2,"albedo_color:a",0.,.8+k*.25); tw.chain().tween_callback(give.bind(q))
 # ---- fire or smoke that stays on something until it is taken away ----
 func burner(k:String,on_:Node3D,at:Vector3)->CPUParticles3D:
 	var n:=int({"flame":24,"trail":13}[k]*(1. if m.tier>0 else .65)); var q:CPUParticles3D=take(k+"_on"+str(n),func(): var o:=cloud(k,n,.55); o.one_shot=false; o.explosiveness=0.; return o); q.reparent(on_,false); q.transform=Transform3D(Basis(),at); q.restart(); q.emitting=true; return q

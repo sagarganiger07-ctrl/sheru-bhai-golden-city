@@ -1,6 +1,6 @@
 shader_type spatial;
 // the ground of the golden island: wet sand, dry sand, grass, and a stone avenue
-uniform sampler2D noise:repeat_enable,filter_linear_mipmap_anisotropic; uniform sampler2D detail:repeat_enable,filter_linear_mipmap_anisotropic; uniform float night=0.; uniform float wet=0.; uniform float snow=0.;
+uniform sampler2D noise:repeat_enable,filter_linear_mipmap_anisotropic; uniform sampler2D detail:repeat_enable,filter_linear_mipmap_anisotropic; uniform float night=0.; uniform float wet=0.; uniform float snow=0.; uniform float under=0.;
 varying vec3 w;
 void vertex(){ w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
 float bx(vec2 p,vec2 a,vec2 b){ vec2 d=abs(p-(a+b)*.5)-(b-a)*.5; return max(d.x,d.y); }
@@ -15,5 +15,6 @@ void fragment(){
 	if(av<0.){ c=mix(vec3(.60,.55,.47),vec3(.72,.67,.58),h)*(.86+.2*n2.r)*(1.+(de.b-.5)*.4)*(1.-seam*.38); if(av>-.55) c=vec3(.72,.46,.12)*(.9+.2*n2.r); ro=.55; }
 	c=mix(c,vec3(.86,.89,.94)*(.85+.2*n2.r),snow*smoothstep(.25,.6,n1.b+n2.r*.4)); c*=1.-wet*.3; ro=mix(ro,.2,wet*.5);
 	float gl=exp(-pow((abs(p.x)-12.)*.12,2.))*step(p.y,1236.)*exp(-pow((fract((p.y-1108.)/22.)-.5)*3.2,2.)); 
+	c=mix(c,vec3(.010,.085,.105),smoothstep(-1.2,-4.6,w.y)*(1.-under));
 	ALBEDO=c; ROUGHNESS=ro; SPECULAR=.3; NORMAL_MAP=vec3(.5+(de.r-.5)*.3,.5+(de.b-.5)*.3,1.); NORMAL_MAP_DEPTH=.6; EMISSION=c*vec3(1.,.72,.38)*gl*night*1.3;
 }

@@ -62,10 +62,27 @@ func animate(dt:float)->void:
 			T.legL=e(.28+f,0,.34); T.legR=e(.28+g_,0,-.34); T.shinL=e(.62+g_*2.); T.shinR=e(.62+f*2.); T.spine=e(-.2+f*.5); T.head=e(-.55); T.tail=e(.5+sin(t*9.)*.25,sin(t*7.)*.3)
 		"reach": # feet first, knees soft, arms out for balance
 			var f:=sin(t*15.)*.05; T.legL=e(-.75,0,.1); T.shinL=e(.85); T.legR=e(-.35,0,-.12); T.shinR=e(.7); T.armL=e(-.25+f,0,1.25); T.armR=e(-.25-f,0,-1.25); T.foreL=e(-.45); T.foreR=e(-.45); T.spine=e(.18); T.head=e(.22); T.tail=e(-.8+f*3.)
+		"crawl": # front crawl: long arms, a kick from the hips, the body rolls and the head turns to breathe
+			paddle(dt,lerpf(.5,1.,clampf(sspd/4.8,0.,1.))); var sw:=TAU*sph; for sd in [1.,-1.]: crawl_arm(T,sd,fposmod(sph+(0. if sd>0. else .5),1.))
+			var kk:=sph*TAU*3.; T.legL=e(-.1+sin(kk)*.22,0,.02); T.legR=e(-.1-sin(kk)*.22,0,-.02); T.shinL=e(.1+maxf(0.,sin(kk-1.1))*.42); T.shinR=e(.1+maxf(0.,-sin(kk-1.1))*.42)
+			var br_:=smoothstep(.35,.95,sin(sw*.5+.6)); T.spine=e(-.1,0,sin(sw)*.05); T.head=e(-.42+.2*br_,-.95*br_); T.tail=e(.25+sin(t*3.)*.12,sin(t*2.6)*.25)
+		"dive": # breast stroke under water: reach, sweep out, tuck, kick
+			paddle(dt,lerpf(.42,.72,clampf(sspd/3.9,0.,1.))); var q:=sph; var sw:=smoothstep(.28,.58,q)*(1.-smoothstep(.58,.72,q)); var tk:=smoothstep(.55,.72,q)*(1.-smoothstep(.84,1.,q))
+			for sd in [1.,-1.]:
+				var a=arm(sd,Vector3(sd*(.1+sw*.95+tk*.45),1.-sw*.75-tk*1.35,.1+sw*.25+tk*.55),Vector3(sd*(.02+sw*.5-tk*.3),1.-sw*1.1-tk*.25,.08+sw*.55+tk*.5)); T["armL" if sd>0. else "armR"]=a[0]; T["foreL" if sd>0. else "foreR"]=a[1]
+			var fr:=smoothstep(.55,.8,q)*(1.-smoothstep(.86,.99,q)); T.legL=e(.05-1.05*fr,0,.04+.55*fr); T.legR=e(.05-1.05*fr,0,-.04-.55*fr); T.shinL=e(.1+1.75*fr); T.shinR=e(.1+1.75*fr); T.spine=e(-.08-.1*sw); T.head=e(-.5+.15*sin(q*TAU)); T.tail=e(.2+sin(t*3.)*.15,sin(t*2.4)*.25)
+		"tread": # upright, hands stroke the water to and fro, the legs go round like a whisk
+			var f:=sin(t*3.4); for sd in [1.,-1.]: var a=arm(sd,Vector3(sd*(.72+.12*f),-.42,.42),Vector3(sd*(.12+.62*f),.04+.08*cos(t*3.4),.85)); T["armL" if sd>0. else "armR"]=a[0]; T["foreL" if sd>0. else "foreR"]=a[1]
+			T.legL=e(-.52+sin(t*4.6)*.34,0,.2); T.legR=e(-.52-sin(t*4.6)*.34,0,-.2); T.shinL=e(.85+cos(t*4.6)*.45); T.shinR=e(.85-cos(t*4.6)*.45); T.spine=e(.06); T.head=e(-.14+br,sin(t*.7)*.22); T.tail=e(.1+sin(t*2.)*.1,sin(t*2.)*.35)
+		"climb": # both hands on the edge, a push, one knee up, and he stands
+			var h_:=1.-smoothstep(.25,.6,climb); var kn:=smoothstep(.3,.6,climb)*(1.-smoothstep(.72,1.,climb))
+			for sd in [1.,-1.]: var a=arm(sd,Vector3(sd*.3,lerpf(-.9,.75,h_),lerpf(.25,.7,h_)),Vector3(sd*.05,lerpf(-.75,.55,h_),lerpf(.45,.8,h_))); T["armL" if sd>0. else "armR"]=a[0]; T["foreL" if sd>0. else "foreR"]=a[1]
+			T.legL=e(-1.5*kn-.1,0,.12); T.shinL=e(1.7*kn+.15); T.legR=e(.25*h_-.5*kn,0,-.06); T.shinR=e(.5*h_+.9*kn); T.spine=e(.12+.5*kn); T.head=e(-.25*h_-.2*kn); y=-.34*kn
 		"fear": var a=arm(1,Vector3(.5,.8,.2),Vector3(-.3,.9,.2)); T.armL=a[0]; T.foreL=a[1]; a=arm(-1,Vector3(-.5,.8,.2),Vector3(.3,.9,.2)); T.armR=a[0]; T.foreR=a[1]
 		"cheer": var z:=absf(sin(t*7.)); T.armL=e(0,0,2.5+z*.3); T.armR=e(0,0,-2.5-z*.3); y=z*.09
 		"talk": var a=arm(-1,Vector3(-.35,-.8,.35),Vector3(.1+sin(t*4.)*.2,.35+sin(t*5.3)*.2,.9)); T.armR=a[0]; T.foreR=a[1]; T.head=e(sin(t*5.)*.06,sin(t*2.)*.15)
 		"dead": T.armL=e(-.3,0,1.5); T.armR=e(-.2,0,-1.7); T.legL=e(-.2,0,.25); T.legR=e(.1,0,-.2); T.shinL=e(.5); T.head=e(-.3,.4)
+	if sal and pose=="throne": var a=arm(-1,Vector3(-.95,.12,.35),Vector3(.62,.74,.3)); T.armR=a[0]; T.foreR=a[1]; T.head=e(.04)
 	if busy>0.:
 		busy-=dt
 		if how=="roll": # tucked in like a ball, then up and running
@@ -82,8 +99,8 @@ func animate(dt:float)->void:
 	for q in N: cur[q]=cur[q].slerp(T[q],k); sk.set_bone_pose_rotation(b[q],cur[q])
 	if speaking>0.: sk.set_bone_pose_rotation(b.head,cur.head*e(sin(t*9.)*.05+sin(t*14.)*.03,sin(t*3.1)*.07))
 	var hp:=sk.get_bone_pose_position(b.hips); hp.y=lerpf(hp.y,hipy+y*sc,k); hp.x=lerpf(hp.x,-s*.028*st_[0]*sc*walk if amp>.02 else 0.,k); sk.set_bone_pose_position(b.hips,hp)
-	if busy>0. or pose=="sky" or pose=="reach": lw=0.
-	lw=move_toward(lw,1. if amp>.02 and not (pose in ["air","dead","sky","reach"]) and land<=0. and busy<=0. else 0.,dt*7.)
+	if busy>0. or pose in OFF: lw=0.
+	lw=move_toward(lw,1. if amp>.02 and pose!="air" and pose!="dead" and not (pose in OFF) and land<=0. and busy<=0. else 0.,dt*7.)
 	if lw>0. and not plain and pose!="ride" and pose!="drive" and pose!="throne":
 		if A<=0.: on=.61; A=.0; lift=0.
 		for sd in [1.,-1.]:
@@ -98,26 +115,42 @@ func animate(dt:float)->void:
 	if pose=="helm":
 		for h in ik: reach(h,ik[h],1.)
 	if pose=="throne":
-		for sd in [1.,-1.]: reach("handL" if sd>0 else "handR",Vector3(sd*.2,hp.y+.15,.36),1.)
+		for sd in [1.,-1.]: if sd>0. or not sal: reach("handL" if sd>0 else "handR",Vector3(sd*.2,hp.y+.15,.36),1.)
 	if pose=="phone": # looks at the phone in his hand
 		if not gadget: gadget=world_.scene("w_phone"); add_child(gadget); gadget.top_level=true
 		var o:=sk.get_bone_global_pose(b.spine).origin+Vector3(-.1,.2,.4)*sc; reach("handR",o,1.); reach("handL",o+Vector3(.12,-.05,-.02)*sc,1.); gadget.global_transform=sk.global_transform*Transform3D((Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-.55)).scaled(Vector3.ONE*1.7),o+Vector3(0,.1,.06)*sc)
 	if gadget: gadget.visible=pose=="phone"
 	ik.clear(); hold(dt)
+# ---- swimming ----
+const OFF:=["sky","reach","crawl","dive","tread","climb"]; var sph:=0.; var sspd:=0.; var dip:=0.; var climb:=0.; var stroked:=false; var side_:=1.; var sal:=false; var spin:=0.
+func paddle(dt:float,rate:float)->void:
+	var w:=sph; sph=fposmod(sph+dt*rate,1.)
+	if sph<w: stroked=true; side_=1.
+	elif w<.5 and sph>=.5: stroked=true; side_=-1.
+# one arm, p from 0 to 1: it goes in far ahead, pulls down past the belly to the hip, and swings forward above the water with a high elbow
+func crawl_arm(T:Dictionary,sd:float,p:float)->void:
+	var a:float; var up:Vector3; var fo:Vector3
+	if p<.55: var q:=p/.55; a=lerpf(.02,PI-.12,smoothstep(.08,1.,q)); var f:=a+.85*sin(PI*q); up=Vector3(sd*.16,cos(a),sin(a)); fo=Vector3(-sd*.22*sin(PI*q),cos(f),sin(f))
+	else: var q:=(p-.55)/.45; var h_:=sin(PI*q); a=lerpf(PI-.12,TAU+.02,q); var f:=a+2.*h_; up=Vector3(sd*(.16+.85*h_),cos(a),sin(a)*.7); fo=Vector3(sd*.25*h_,cos(f),sin(f))
+	var r:=arm(sd,up,fo); T["armL" if sd>0. else "armR"]=r[0]; T["foreL" if sd>0. else "foreR"]=r[1]
 # ---- the whole body: lying on the wind while he falls, rolling over the shoulder when he lands ----
 var plain:=false; var bank:=Vector2.ZERO; var busy:=0.; var how:=""; var tilt:=Vector2.ZERO; var body:Node3D; var body_t:=Transform3D.IDENTITY
-func fresh()->void: tilt=Vector2.ZERO; busy=0.; how=""; land=0.
+func fresh()->void: tilt=Vector2.ZERO if not (pose in ["sky","crawl","dive","tread"]) else tilt; busy=0.; how=""; land=0.
 func touchdown(k:String)->void: how=k; busy=.72 if k=="roll" else 1.05; land=0.
 func turn_body(dt:float)->void:
 	var want:=Vector2.ZERO; var turn:=0.; var down:=0.
 	if pose=="sky": var t:=Time.get_ticks_msec()*.001+seedv; want=Vector2(1.22-clampf(bank.y,-.4,1.)*.12+sin(t*2.3)*.05,-clampf(bank.x,-1.,1.)*.45+sin(t*1.7)*.06)
 	elif pose=="reach": want=Vector2(-.16,0.)
+	elif pose=="crawl" or pose=="dive": want=Vector2(clampf(1.44-dip,.3,2.6),0.)
+	elif pose=="tread": want=Vector2(.1+sin(Time.get_ticks_msec()*.0013+seedv)*.04,0.)
+	elif pose=="climb": want=Vector2(.12,0.)
+	spin=lerpf(spin,-sin(TAU*sph-.5)*.42 if pose=="crawl" else 0.,1.-exp(-dt*9.))
 	tilt=tilt.lerp(want,1.-exp(-dt*(4.5 if pose=="sky" else 9.)))
 	if busy>0. and how=="roll": var q:=1.-busy/.72; turn=TAU*smoothstep(.02,.86,q); down=minf(1.,sin(clampf(q/.92,0.,1.)*PI)*1.9)
-	if turn==0. and tilt.length()<.002:
+	if turn==0. and tilt.length()<.002 and absf(spin)<.002:
 		if body.transform!=body_t: body.transform=body_t
 	else: # turns round the middle of the rolled-up body, and that middle is kept just above the ground
-		var mid:=Vector3(0,hipy+.14*sc*down,.1*sc*down); body.transform=Transform3D(Basis(Vector3.RIGHT,tilt.x+turn)*Basis(Vector3.BACK,tilt.y),Vector3(0,lerpf(mid.y,.5*sc,down),mid.z))*Transform3D(Basis(),-mid)*body_t
+		var mid:=Vector3(0,hipy+.14*sc*down,.1*sc*down); body.transform=Transform3D(Basis(Vector3.RIGHT,tilt.x+turn)*Basis(Vector3.UP,spin)*Basis(Vector3.BACK,tilt.y),Vector3(0,lerpf(mid.y,.5*sc,down),mid.z))*Transform3D(Basis(),-mid)*body_t
 var airv:=0.; var land:=0.; var gadget:Node3D; var world_
 var ik:={}; var lean:=0.; var was_tiny:=Vector3.ONE; var gun_kind:="pistol"; var gp:=Vector3(0,-9,0); var gd:=Vector3.FORWARD; var wl:=0.
 # for each gun, from the chest: grip place and direction when carried, grip place when aimed; then on the gun: right hand, left hand

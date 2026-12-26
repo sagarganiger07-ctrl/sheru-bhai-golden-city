@@ -6,7 +6,7 @@ var inside:=0.; var hour:=16.6; var hour_to:=16.6; var auto_time:=false; var sky
 var rain:CPUParticles3D; var snowp:CPUParticles3D; var night:=0.; var specials:={}; var coins:=[]; var sky_t:=0.; var lod:=true
 func sm(n:String,t:String)->ShaderMaterial:
 	var s:=ShaderMaterial.new(); s.shader=load("res://shaders/%s.gdshader"%n); s.set_shader_parameter("noise",noise)
-	if n in ["ground","tower"]: s.set_shader_parameter("detail",load("res://detail.png"))
+	if n in ["ground","tower","hill"]: s.set_shader_parameter("detail",load("res://detail.png"))
 	if n=="shop": s.set_shader_parameter("signs",load("res://signs.png"))
 	return s
 func material(n:String)->Material:
@@ -198,11 +198,11 @@ func isle2_make()->void:
 	for i in 2: scatter("setu%d"%i,A[i],[],false,1000.)
 	box(Vector3(0,-5,873),Vector3(16.6,10,484)); for s in [1,-1]: box(Vector3(s*9.1,-.6,866),Vector3(2.,2.6,466)) # the boulders keep every car on the bridge
 	for z in [637.,1118.]: put("arch",Vector3(0,0,z))
-	isle_mat=sm("isle",""); isle_mat.set_shader_parameter("detail",load("res://detail.png")); var n:=96; var st:=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var slope:=PackedVector3Array(); var H:=[[-13.,0.],[-6.,-.22],[0.,-.6],[5.,-1.2],[14.,-3.2]]
+	isle_mat=sm("isle",""); isle_mat.set_shader_parameter("detail",load("res://detail.png")); var n:=96; var st:=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var slope:=PackedVector3Array(); var H:=[[-13.,0.],[-6.,-.22],[0.,-.6],[5.,-1.2],[14.,-3.2],[34.,-10.2]]
 	for i in n:
 		var a:=TAU*i/n; var b:=TAU*(i+1)/n; var pa:=func(q:float,k:Array)->Vector3: var r=isle2_r(q)+k[0]; return Vector3(C2.x+cos(q)*r,k[1],C2.y+sin(q)*r)
 		var tri:=[Vector3(C2.x,0,C2.y),pa.call(a,H[0]),pa.call(b,H[0])]
-		for k in 4: var q:=[pa.call(a,H[k]),pa.call(a,H[k+1]),pa.call(b,H[k+1]),pa.call(b,H[k])]; var o:=[q[0],q[1],q[2],q[0],q[2],q[3]]; tri+=o; slope.append_array(o)
+		for k in 5: var q:=[pa.call(a,H[k]),pa.call(a,H[k+1]),pa.call(b,H[k+1]),pa.call(b,H[k])]; var o:=[q[0],q[1],q[2],q[0],q[2],q[3]]; tri+=o; slope.append_array(o)
 		for v in tri: st.set_normal(Vector3.UP); st.set_uv(Vector2(v.x,v.z)); st.set_tangent(Plane(1,0,0,1)); st.add_vertex(v)
 	var mi:=MeshInstance3D.new(); mi.mesh=st.commit(); mi.material_override=isle_mat; mi.cast_shadow=0; add_child(mi)
 	box(Vector3(C2.x,-5,C2.y),Vector3(200,10,200))
@@ -214,7 +214,7 @@ func isle2_make()->void:
 	for q in [[92,1330,.4],[-104,1300,2.1],[-112,1190,.9]]: isl.append(put("isletop",Vector3(q[0],-2.4,q[1]),q[2]))
 	for i in 5: for s in [1,-1]: isl.append(put("bench",Vector3(s*11.6,0,1146.+i*18.),-PI/2*s)); park.append([Vector3(s*11.6,0,1146.+i*18.),-PI/2*s])
 	var pm:=BoxMesh.new(); pm.size=Vector3(PIER.size.x,.3,PIER.size.y-1.); var w_:=MeshInstance3D.new(); w_.mesh=pm; w_.material_override=material("wood"); w_.position=Vector3(PIER.get_center().x,-.16,PIER.get_center().y); add_child(w_); box(Vector3(PIER.get_center().x,-.5,PIER.get_center().y),Vector3(PIER.size.x,1.,PIER.size.y-1.))
-	for i in 9: for s in [1,-1]: var c:=MeshInstance3D.new(); var cy:=CylinderMesh.new(); cy.top_radius=.2; cy.bottom_radius=.22; cy.height=5.; cy.radial_segments=8; c.mesh=cy; c.material_override=material("trunk"); c.position=Vector3(156.+i*6.4,-1.5,PIER.get_center().y+s*3.4); c.visibility_range_end=350.; add_child(c)
+	for i in 9: for s in [1,-1]: var c:=MeshInstance3D.new(); var cy:=CylinderMesh.new(); cy.top_radius=.2; cy.bottom_radius=.22; cy.height=10.; cy.radial_segments=8; c.mesh=cy; c.material_override=material("trunk"); c.position=Vector3(156.+i*6.4,-4.,PIER.get_center().y+s*3.4); c.visibility_range_end=350.; add_child(c)
 	for r in isl: for q in r.find_children("*","GeometryInstance3D",true,false): q.visibility_range_end=1100. if r in isl.slice(0,1) or String(r.name).contains("light") else 520.
 	var P:=[]; var T_:=[]; var B:=[]; var Q:=RandomNumberGenerator.new(); Q.seed=9
 	for i in 7: for s in [1,-1]: P.append(xf(Vector3(s*15.,0,1128.+i*15.),i*1.3,1.15))
@@ -232,7 +232,7 @@ func isle2_make()->void:
 	posts(L_,.13,6.,0.,0.); scatter("lamp",L_,[],false,420.)
 	var cm:=mesh_of("w_coin"); for i in 14: var c:=MeshInstance3D.new(); c.mesh=cm; c.cast_shadow=0; add_child(c); c.position=Vector3(sin(i*1.1)*4.,1.2,664.+i*32.); c.visibility_range_end=260.; coins.append(c)
 var park:=[] # benches out of doors: place and turn
-var sea:MeshInstance3D; var sea_body:StaticBody3D # boats float by themselves and do not rest on it
+var sea:MeshInstance3D; var sea_body:StaticBody3D; var deep:Deep
 func sea_make()->void:
 	var L:=[]; for i in 31: L.append(i*4.)
 	L+=[140.,170.,220.,300.,420.,600.,900.,1400.,2100.,3000.,FARW]; var X:=[]; for i in range(L.size()-1,0,-1): X.append(-L[i])
@@ -244,21 +244,36 @@ func sea_make()->void:
 	sea=MeshInstance3D.new(); sea.mesh=st; sea.material_override=water; sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sea.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; sea.position=Vector3(0,WL,0); sea.extra_cull_margin=50.; add_child(sea)
 # what stands in it: palm islands, lighthouses, green hills, golden Sherus and ships. A small stock of them is set down round Sheru, always the same one in the same place
 const STOCK:={"palm":10,"light":5,"hill":10,"gold":4,"ship":10}
-var isle_free:={}; var isle_at:={}; var isle_cell:=Vector2i(999,999); var isle_n:=0
+var m_root:=[]; var isle_free:={}; var isle_at:={}; var isle_cell:=Vector2i(999,999); var isle_n:=0
 func isles_make()->void:
-	var hm:=mesh_of("w_hill"); var gm:=StandardMaterial3D.new(); gm.albedo_color=Color("4a6632"); gm.roughness=1; gm.albedo_texture=noise; gm.uv1_triplanar=true; gm.uv1_scale=Vector3.ONE*.03; gm.resource_name="!hill"; mats["!!hill"]=gm; hm.surface_set_material(0,gm); var hs:=hm.create_trimesh_shape()
-	var im:=mesh_of("w_isle"); var is_:=im.create_trimesh_shape()
+	var hm:=mesh_of("w_hill"); hill_mat=sm("hill",""); var gm:=hill_mat; gm.resource_name="!hill"; mats["!!hill"]=gm; hm.surface_set_material(0,gm); var hs:=hm.create_trimesh_shape(); hs.backface_collision=true # solid from every side, also for what comes from under water
+	var im:=mesh_of("w_isle"); var is_:=im.create_trimesh_shape(); is_.backface_collision=true
 	for k in STOCK:
 		isle_free[k]=[]
 		for i in STOCK[k]:
 			var b:=StaticBody3D.new(); b.collision_layer=1; b.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; var far_:=1500.
 			if k!="ship":
-				var g:=MeshInstance3D.new(); g.mesh=hm if k=="hill" else im; g.lod_bias=100.; b.add_child(g); var c:=CollisionShape3D.new(); c.shape=hs if k=="hill" else is_; b.add_child(c); g.cast_shadow=0
+				var g:=MeshInstance3D.new(); g.mesh=hm if k=="hill" else im; g.lod_bias=100.; b.add_child(g); var c:=CollisionShape3D.new(); c.shape=hs if k=="hill" else is_; b.add_child(c); g.cast_shadow=0; m_root.append([b,k])
 			if k!="hill":
 				var n:String={"palm":"w_isletop","light":"w_light","gold":"w_statue","ship":"w_ship"}[k]; var t:=scene(n); b.add_child(t); if k=="gold": t.scale=Vector3.ONE*2.6; t.position.y=1.9
 				for c in JSON.parse_string(FileAccess.get_file_as_string("res://models/%s.json"%n)): var z:=2.6 if k=="gold" else 1.; box(Vector3(c[0],c[1],c[2])*z+t.position,Vector3(c[3],c[4],c[5])*z,deg_to_rad(c[6]),0.,b)
 			for q in b.find_children("*","GeometryInstance3D",true,false): q.visibility_range_end=far_ if k in ["hill","ship"] else 1500.
 			b.position=Vector3(0,-500,0); b.visible=false; add_child(b); isle_free[k].append(b)
+	for q in m_root:
+		if q[1]=="hill": deep.root(q[0],110.*sqrt(2.),70.*sqrt(2.),-.98,true)
+		else: deep.root(q[0],30.,25.)
+var hill_mat:ShaderMaterial
+# the island or hill whose shore is near, if there is one
+func isle_near(p:Vector3,r:float)->Node3D:
+	for o in isle_at.values(): if o[0]!="ship" and Vector2(o[1].position.x-p.x,o[1].position.z-p.z).length()<r+(140. if o[0]=="hill" else 42.): return o[1]
+	return null
+# how high its ground is at this place
+func top_of(b:Node3D,p:Vector3)->float:
+	var h:=m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x,130.,p.z),Vector3(p.x,-1.6,p.z),1)) as Dictionary; return h.position.y if h and h.collider==b else -9.
+# open water without land in it
+func open_sea(p:Vector3)->bool:
+	if not on_water(p): return false
+	var b:=isle_near(p,0.); return b==null or top_of(b,p)<WL-.1
 # which thing belongs to a cell; nothing near the city
 func isle_kind(c:Vector2i)->Array:
 	var w:=Vector2i(posmod(c.x+ROUND/2,ROUND)-ROUND/2,posmod(c.y+ROUND/2,ROUND)-ROUND/2); var h:=hash(w*7919+Vector2i(17,5)); var f:=float(h%1000)/1000.; var p:=Vector2(w)*CELL+Vector2(float((h>>10)%140)-70.,float((h>>17)%140)-70.)
@@ -308,6 +323,13 @@ func loop_at(r:Rect2,s:float)->Vector2:
 	s-=r.size.y
 	if s<r.size.x: return r.end-Vector2(s,0)
 	return Vector2(r.position.x,r.end.y-(s-r.size.x))
+# metres to the nearest land, for whatever is in the water
+func shore(p:Vector3)->float:
+	var d:=-isle2_d(Vector2(p.x,p.z)); for r in [IN,LAND[0],LAND[1],SETU]: var q:=Vector2(maxf(r.position.x-p.x,p.x-r.end.x),maxf(r.position.y-p.z,p.z-r.end.y)); d=minf(d,maxf(q.x,q.y))
+	return d
+# height of the water over this place, and whether there is water at all
+func level(p:Vector3)->float: return WL+wave(p.x,p.z)
+func wet_at(p:Vector3)->bool: return p.y<WL+.3 and (on_water(p) or p.y<-1.6)
 func on_water(p:Vector3)->bool:
 	var q:=Vector2(p.x,p.z); if IN.has_point(q): return false
 	for r in LAND: if r.has_point(q): return false
@@ -315,7 +337,7 @@ func on_water(p:Vector3)->bool:
 	return isle2_d(q)<0. and not PIER.has_point(q)
 func build(mm)->void:
 	m=mm; noise=load("res://noise.png"); body=StaticBody3D.new(); body.collision_layer=1; add_child(body)
-	ground=sm("ground",""); water=sm("water",""); tower=sm("tower",""); shop=sm("shop",""); mats["wall_t"]=tower; mats["shop"]=shop; mats["clear"]=clear_glass()
+	ground=sm("ground",""); water=sm("water",""); water.render_priority=-1; tower=sm("tower",""); shop=sm("shop",""); mats["wall_t"]=tower; mats["shop"]=shop; mats["clear"]=clear_glass()
 	sky_setup()
 	# --- land and the river that surrounds the city
 	var I:=IN; var O:=I.grow(RW)
@@ -328,7 +350,8 @@ func build(mm)->void:
 		for i in 4: var k:=(i+1)%4; quad(A[k],A[i],B[i],B[k],st)
 	box(Vector3(I.get_center().x,-5,I.get_center().y),Vector3(I.size.x,10,I.size.y))
 	for r in LAND: box(Vector3(r.get_center().x,-5,r.get_center().y),Vector3(r.size.x,10,r.size.y))
-	var pc:=CollisionShape3D.new(); var pw:=WorldBoundaryShape3D.new(); pw.plane=Plane(Vector3.UP,WL); pc.shape=pw; sea_body=StaticBody3D.new(); sea_body.collision_layer=body.collision_layer; sea_body.collision_mask=0; add_child(sea_body); sea_body.add_child(pc) # Sheru walks on water, as far as he likes
+	var pc:=CollisionShape3D.new(); var pw:=WorldBoundaryShape3D.new(); pw.plane=Plane(Vector3.UP,WL); pc.shape=pw; sea_body=StaticBody3D.new(); sea_body.collision_layer=256; sea_body.collision_mask=0; add_child(sea_body); sea_body.add_child(pc) # only bullets and falling people ask where the surface is: nothing rests on it
+	deep=Deep.new(); add_child(deep); deep.setup(self)
 	put("bridge",Vector3(0,0,493)); put("bridge",Vector3(-333,0,210),PI/2)
 	box(Vector3(0,-.5,493),Vector3(16,1.02,74)); box(Vector3(-333,-.5,210),Vector3(74,1.02,16))
 	flat(-7.4,462,7.4,524,.03,ground2()); flat(-364,202.6,-302,217.4,.03,ground2())
@@ -426,12 +449,13 @@ func tick(dt:float,cam:Vector3)->void:
 	var W:Dictionary={"clear":[.36,0.,0.,0.,.0003],"cloudy":[.72,.35,0.,0.,.0007],"rain":[.95,.7,1.,0.,.003],"storm":[1.,.95,1.,0.,.0045],"fog":[.7,.3,.1,0.,.016],"snow":[.85,.35,.1,1.,.004],"gold":[.3,0.,0.,0.,.0004]}
 	var t:Array=W[weather]; var k:=1.-exp(-dt*1.3); cl=lerpf(cl,t[0],k); dk=lerpf(dk,t[1],k); wet=lerpf(wet,t[2],k); snow=lerpf(snow,t[3],k*.6); fogd=lerpf(fogd,t[4],k)
 	var ins:=indoors(m.focus); for q in [rain,snowp,goldp]: q.visible=not ins
+	if deep: deep.tick(cam); if deep.under>0.: rain.visible=false; snowp.visible=false; goldp.visible=false
 	goldp.global_position=cam+Vector3(0,11,0); rain.global_position=cam+Vector3(0,13,0); snowp.global_position=cam+Vector3(0,9,0)
 	flash=maxf(0,flash-dt*4.)
 	if weather=="storm" and randf()<dt*.16: flash=1.; m.sfx("thunder",-4)
 	pass
 	# sun, sky and shadows are touched only while time or weather really changes, then they stand still
-	var now:={"h":snappedf(hour,.008),"d":snappedf(dk,.004),"c":snappedf(cl,.004),"w":snappedf(wet,.01),"s":snappedf(snow,.01),"f":flash,"g":snappedf(fogd,.0001),"l":lights_on}
+	var now:={"h":snappedf(hour,.008),"d":snappedf(dk,.004),"c":snappedf(cl,.004),"w":snappedf(wet,.01),"s":snappedf(snow,.01),"f":flash,"g":snappedf(fogd,.0001),"l":lights_on,"u":deep.under if deep else 0.}
 	fill.global_position=cam if not ins else m.focus+Vector3(0,2.6,0); inside=lerpf(inside,1. if ins else 0.,1.-exp(-dt*5.)); fill.light_energy=maxf(night*.55,inside*1.15)
 	if now==sky_was: return
 	sky_was=now
@@ -444,10 +468,11 @@ func tick(dt:float,cam:Vector3)->void:
 	for v in m.vehicles: v.pm.set_shader_parameter("night",night)
 	for q in [["top",top],["hor",hor],["suncol",sc],["sund",sd],["night",night],["cloud",cl],["dark",dk]]: sky.set_shader_parameter(q[0],q[1])
 	water.set_shader_parameter("hor",hor); water.set_shader_parameter("top",top); for q in [ground,water,tower,shop,isle_mat]: q.set_shader_parameter("night",maxf(night,.85 if lights_on else dk*.45))
-	for q in [ground,isle_mat]: q.set_shader_parameter("wet",wet); q.set_shader_parameter("snow",snow)
+	for q in [ground,isle_mat,hill_mat]: q.set_shader_parameter("wet",wet); q.set_shader_parameter("snow",snow)
 	var md:=Vector3(-sd.x,.75,-sd.z).normalized(); var ld:=sd if night<.6 else md; ld.y=maxf(ld.y,.16); sun.look_at_from_position(ld*10.,Vector3.ZERO)
 	sun.light_color=sc.lerp(Color("8fa8e8"),smoothstep(.55,.7,night)); sun.light_energy=(lerpf(1.2,0.,smoothstep(.0,.6,night)) if night<.6 else .5*smoothstep(.6,1.,night))*(1.-dk*.72)+flash*2.
-	env.ambient_light_color=Color("c9d3e6").lerp(Color("8494c4"),night); env.ambient_light_energy=lerpf(.72,1.75,night)+flash; env.fog_light_color=hor; env.fog_density=fogd; env.background_energy_multiplier=1.
+	env.ambient_light_color=Color("c9d3e6").lerp(Color("8494c4"),night); env.ambient_light_energy=lerpf(.72,1.75,night)+flash; env.fog_light_color=hor; env.fog_density=fogd; env.fog_sky_affect=0.; env.background_energy_multiplier=1.
+	if deep and deep.under>0.: env.fog_light_color=Color(.02,.23,.28).lerp(Color(.004,.03,.06),maxf(night,dk*.4)); env.fog_density=.062; env.fog_sky_affect=1.; env.ambient_light_color=Color(.45,.78,.82); env.ambient_light_energy=lerpf(.8,1.1,night); sun.light_color=sun.light_color.lerp(Color(.35,.85,.85),.65)
 	material("glow").emission_energy_multiplier=lerpf(.7,2.6,night)
 	material("light").emission_energy_multiplier=lerpf(.8,3.2,night)
 

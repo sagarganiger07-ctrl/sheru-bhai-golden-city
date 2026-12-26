@@ -59,7 +59,6 @@ func setup(mm,n:String,c:=Color("f4f0e6"),gold:=false)->Vehicle:
 		q.visibility_range_end=([170.,220.,260.][m.tier] if kind!="boat" else [330.,480.,700.][m.tier]*(1. if hs.z>9. else .6))
 		if q.name.begins_with("wheel"): q.visibility_range_end=[75.,95.,110.][m.tier]; q.cast_shadow=0; wheels.append(q); wr=q.position.y
 		elif q.name.contains("rotor") or q.name.begins_with("prop"): rot.append(q)
-	if kind=="boat": add_collision_exception_with(m.world.sea_body)
 	for dk in DECK.get(id,[]): m.world.box(Vector3(dk[0],dk[1],dk[2]),Vector3(dk[3],dk[4],dk[5]),0.,0.,self)
 	if not DECK.has(id): var cs:=CollisionShape3D.new(); var b:=BoxShape3D.new(); b.size=Vector3(hs.x*2,hs.y*2-.04,hs.z*2); cs.shape=b; cs.position.y=hs.y; add_child(cs)
 	# golden thrusters that open in flying mode
@@ -75,19 +74,25 @@ func setup(mm,n:String,c:=Color("f4f0e6"),gold:=false)->Vehicle:
 	return self
 func label()->String: return D[id][0]
 func toggle_fly()->void:
-	if kind=="boat" and flying and not m.world.on_water(global_position): m.hud.toast("Boats land on water"); return
+	if kind=="boat" and flying and not m.world.open_sea(global_position): m.hud.toast("Boats land on water"); return
 	flying=not flying; m.sfx("whoosh",0)
 	if flying: vy=7.
 	m.hud.toast("%s is flying"%label() if flying else "Landing mode")
 # the nitro makes him faster still; it comes in and fades out softly
 func most()->float: return D[id][4] if flying else D[id][3]
 func drive(dt:float,inp:Vector2,up:bool,down:bool,nos:=false)->void:
-	nos=nos and inp.y>=0.; if nos: inp.y=1.
+	var at0:=global_position; nos=nos and inp.y>=0.
+	if nos: inp.y=1.
 	if nos and not nitro: m.sfx("whoosh",-3.,1.35)
 	var want_:=absf(speed); nitro=nos; full=move_toward(full,1.4 if nos else 1.,dt*(1.6 if nos else .35)); var top:float=most()*full; var f:=global_basis.z; f.y=0; f=f.normalized()
 	if kind=="heli" or kind=="plane":
 		if not flying and (up or (kind=="plane" and speed>D[id][3]*.8)): flying=true; vy=5.; m.sfx("whoosh",0)
 	if kind=="boat" and not flying: sail(dt,inp,down,top,f); return
+	if flying and kind!="boat" and global_position.y<m.world.WL+.3 and m.world.wet_at(global_position):
+		if down or vy<-3.: flying=false # he flies it into the water
+		else: vy=maxf(vy,9.) # and out of it again
+	if not flying and afloat_or_under(): soak(dt,inp,up); return
+	flood=move_toward(flood,0.,dt*.25); wetv=false
 	if flying:
 		var ac:float=top*(.75 if nos else .45); speed=move_toward(speed,inp.y*top*(1. if inp.y>0 else .35),dt*(ac if inp.y!=0 else top*.22))
 		vy=lerpf(vy,(22. if up else 0.)-(20. if down else 0.),1-exp(-dt*3.)); rotate_y(-inp.x*dt*(1.5 if kind!="plane" else 1.15)); roll=lerpf(roll,inp.x*.55,1-exp(-dt*4.)); pit=lerpf(pit,(-vy*.022)+(speed/top*.12 if kind=="heli" else 0.),1-exp(-dt*4.))
@@ -97,7 +102,7 @@ func drive(dt:float,inp:Vector2,up:bool,down:bool,nos:=false)->void:
 			var hv:=Vector2(get_real_velocity().x,get_real_velocity().z).length(); if want_-hv>9.: m.sfx("crash",clampf((want_-hv)*.4-10.,-8.,1.)); m.shake=minf(.5,want_*.012)
 			speed=signf(speed)*minf(absf(speed),hv+1.)
 		if kind=="boat":
-			if down and global_position.y<float(m.world.WL)+.5 and m.world.on_water(global_position): flying=false; drift=f*speed; m.hud.toast("Afloat"); m.sfx("splash",-2)
+			if down and global_position.y<float(m.world.WL)+.5 and m.world.open_sea(global_position): flying=false; drift=f*speed; m.hud.toast("Afloat"); m.sfx("splash",-2)
 		elif down and is_on_floor(): flying=false; m.hud.toast("Landed")
 	else:
 		var br:=down; var boost:=1.
@@ -105,6 +110,7 @@ func drive(dt:float,inp:Vector2,up:bool,down:bool,nos:=false)->void:
 		elif inp.y<0: speed=move_toward(speed,-14.,dt*(48. if speed>0 else 14.))
 		else: speed=move_toward(speed,0,dt*9.)
 		if br: speed=move_toward(speed,0,dt*60.)
+		if depth()>.12: speed*=exp(-dt*depth()*2.6) # wading through the shallows
 		steer=lerpf(steer,-inp.x,1-exp(-dt*lerpf(7.,4.,clampf(absf(speed)/80.,0,1)))); var g:=clampf(absf(speed)/9.,0,1)*lerpf(1.,.42,clampf(absf(speed)/60.,0,1))*lerpf(1.,.7,clampf((absf(speed)-60.)/80.,0,1)); rotate_y(steer*g*2.1*dt*signf(speed) if speed!=0 else 0.)
 		vy=-.4 if is_on_floor() else vy-26.*dt; roll=lerpf(roll,(-steer*.55 if kind=="bike" else steer*.05)*g,1-exp(-dt*7.)); pit=lerpf(pit,0,1-exp(-dt*6.))
 		velocity=f*speed+Vector3(0,vy,0); var want:=absf(speed); move_and_slide(); 
@@ -112,11 +118,34 @@ func drive(dt:float,inp:Vector2,up:bool,down:bool,nos:=false)->void:
 			var hv:=Vector2(get_real_velocity().x,get_real_velocity().z).length()
 			if want-hv>9.: m.sfx("crash",clampf((want-hv)*.4-10.,-8.,1.)); m.shake=minf(.5,want*.012)
 			speed=signf(speed)*minf(absf(speed),hv+1.)
+	if spread: # a wing that touches a wall while he turns pushes him off gently, not with a jerk
+		var mo:=global_position-at0; var mx:=velocity.length()*dt+.12; if mo.length()>mx: global_position=at0+mo.normalized()*mx
 	for i in get_slide_collision_count():
 		var o=get_slide_collision(i).get_collider()
 		if (o==m.world.trunks or o==m.world.crowns) and want_>14. and Time.get_ticks_msec()>leaf_t: # leaves come down from a tree that was hit
 			leaf_t=Time.get_ticks_msec()+400; m.burst(get_slide_collision(i).get_position()+Vector3(0,2.2,0),Color(.24,.42,.12),16,5.,.09,1.1)
 		if o is Vehicle and absf(speed)>9.: o.bump(f*speed*.7)
+# ---------- a car, a bike or an aircraft in the water ----------
+# It hits the water with a splash, floats for a few seconds while it fills up, goes under nose first and comes to rest on the bottom.
+var flood:=0.; var wetv:=false; var sunk:=0.; var foam:=0.
+func depth()->float: return m.world.level(global_position)-global_position.y if m.world.wet_at(global_position) else 0.
+func afloat_or_under()->bool: var d:=depth(); return d>.06 and (d>hs.y*.9 or not is_on_floor())
+func soak(dt:float,inp:=Vector2.ZERO,up:=false)->void:
+	var d:=depth(); var h:=hs.y*2.; var s:=clampf(d/h,0.,1.); var f:=global_basis.z; f.y=0.; f=f.normalized()
+	if not wetv: wetv=true; sunk=0.; var hit_:=absf(speed)*.05+absf(minf(vy,0.))*.12; m.splash(global_position+f*hs.z*.5,clampf(.8+hit_+hs.z*.25,1.,4.5)); if driver: m.shake=minf(.5,.12+hit_*.1)
+	if s>.2: flood=minf(1.,flood+dt/{"bike":2.4,"heli":3.4,"plane":7.}.get(kind,5.2))
+	if up and (kind=="heli" or kind=="plane") and driver: flying=true; vy=9.; return
+	vy+=(-24.+24.*minf(s/.46,1.7)*(1.-flood)+20.6*flood*smoothstep(.1,1.,s))*dt; vy=maxf(vy*exp(-(3.+2.*(1.-flood))*s*dt),-24.); speed=clampf(speed,-60.,60.)*exp(-dt*(.5+2.4*s))
+	if driver and flood<.5: speed+=inp.y*5.*dt*(1.-flood); rotate_y(-inp.x*dt*.35)
+	var low:=is_on_floor(); var t:=Time.get_ticks_msec()*.001
+	pit=lerpf(pit,0. if low else (.5*smoothstep(.15,.8,flood)*(1. if kind!="bike" else .5)+sin(t*1.7)*.03),1.-exp(-dt*1.6)); roll=lerpf(roll,(.05 if low else sin(t*1.3)*.05*(1.-flood)+.16*flood) if kind!="bike" else (1.25 if low else .7*flood),1.-exp(-dt*1.4))
+	velocity=f*speed+Vector3(0,vy,0); move_and_slide(); if is_on_floor() and vy<0.: vy=-.2; speed*=exp(-dt*5.)
+	foam-=dt; nitro=false
+	if foam<=0. and flood>.05 and sunk<9. and global_position.distance_squared_to(m.focus)<6400.: # air comes up out of it
+		foam=.16; var q:=to_global(Vector3(randf_range(-1,1)*hs.x,h*.8,randf_range(-.8,.9)*hs.z)); if d<7.: m.burst(Vector3(q.x,m.world.level(q)+.04,q.z),Color(.93,.99,1.,.7),6,1.3,.07,.55)
+		if m.world.deep.under>0.: m.world.deep.bubbles(q,6)
+	if s>=1.: sunk+=dt
+	if driver and d>h+.05 and flood>.6: m.swim_out.call_deferred()
 # ---------- boats: they glide, slip sideways in a turn, lift the bow, and ride on the waves ----------
 var drift:=Vector3.ZERO
 func sail(dt:float,inp:Vector2,brake:bool,top:float,f:Vector3)->void:
@@ -126,10 +155,10 @@ func sail(dt:float,inp:Vector2,brake:bool,top:float,f:Vector3)->void:
 	if brake: speed=move_toward(speed,0.,dt*top*.6)
 	var part:=clampf(absf(speed)/top,0.,1.); steer=lerpf(steer,-inp.x,1.-exp(-dt*3.2)); rotate_y(steer*HELM.get(id,1.)*clampf(absf(speed)/(top*.16),0.,1.)*lerpf(1.,.62,part)*dt*(signf(speed) if speed!=0. else 0.))
 	f=global_basis.z; drift=drift.lerp(f*speed,1.-exp(-dt*(2.6 if id!="jetski" else 3.4))); afloat(dt,part)
-	var W=m.world; var p:=global_position; var r_:=global_basis.x
+	var W=m.world; var p:=global_position; var r_:=global_basis.x; var isle:Node3D=W.isle_near(p,hs.z)
 	for q in [f*hs.z,f*hs.z*.8+r_*hs.x*.8,f*hs.z*.8-r_*hs.x*.8,r_*hs.x,-r_*hs.x,-f*hs.z,-f*hs.z*.8+r_*hs.x*.8,-f*hs.z*.8-r_*hs.x*.8]: # no part of the hull goes over dry land
 		var c:Vector3=p+q+drift*dt
-		if W.on_water(c) and W.isle2_d(Vector2(c.x,c.z))<-1.: continue
+		if W.on_water(c) and W.isle2_d(Vector2(c.x,c.z))<-1. and (isle==null or W.top_of(isle,c)<W.WL-.1): continue
 		var n:=-Vector3(q.x,0,q.z).normalized(); var into:=-drift.dot(n)
 		if into>0.: drift+=n*(into+minf(into*.15,2.)); if into>6.: m.sfx("crash",clampf(into*.4-14.,-12.,-2.)); m.shake=minf(.35,into*.01)
 		drift+=n*dt*6.; speed=drift.dot(f)
@@ -180,27 +209,62 @@ var tum:=Vector2.ZERO; var air:=true
 func wrecked(dt:float)->void:
 	gone+=dt
 	if knock!=Vector3.ZERO:
-		knock.y-=24.*dt; velocity=knock; rotate_y(spin*dt*(1. if air else 0.)); move_and_slide()
+		var wet_:=depth()>.3; knock.y-=24.*dt; if wet_: knock=Vector3(knock.x*exp(-dt*3.),maxf(knock.y,-1.7),knock.z*exp(-dt*3.)); flood=1.; if not wetv: wetv=true; m.splash(global_position,3.)
+		velocity=knock; rotate_y(spin*dt*(1. if air else 0.)); move_and_slide()
 		if air: pit+=tum.x*dt; roll+=tum.y*dt
 		if is_on_floor() and knock.y<0.:
 			if air and knock.y<-3.: air=false; m.sfx("crash",-3,.85); m.fx.puffs("dust",12,global_position+Vector3(0,.2,0),.8,.8)
 			knock.y=0.; knock.x*=1-dt*6.; knock.z*=1-dt*6.; if knock.length()<.4 or gone>6.: knock=Vector3.ZERO
 	if not air: pit=lerpf(pit,0.,dt*8.); roll=lerpf(roll,.06,dt*8.)
-	vis.rotation=Vector3(pit,0,roll)
+	vis.rotation=Vector3(pit+gp,0,roll+gr)
 	for b in bits:
 		var q:Node3D=b[0]; if b[1]==Vector3.ZERO: continue
 		b[1].y-=20.*dt; q.global_position+=b[1]*dt; q.rotate(Vector3(b[1].z,.01,-b[1].x).normalized(),b[2]*dt)
+		if q.global_position.y<m.world.WL and m.world.on_water(q.global_position): # wheels sink
+			b[1]=Vector3(b[1].x*exp(-dt*3.),-1.6,b[1].z*exp(-dt*3.)); b[2]*=exp(-dt); if q.global_position.y<Deep.BED+wr: b[1]=Vector3.ZERO
+			continue
 		if q.global_position.y<wr and b[1].y<0.: q.global_position.y=wr; b[1]*=Vector3(.6,-.4,.6); b[2]*=.5; if b[1].length()<.9: b[1]=Vector3.ZERO
-	if gone>9. and fire: m.fx.quench(fire); fire=null
-	if gone>15. and smoke: m.fx.quench(smoke); smoke=null
+	if (gone>9. or depth()>hs.y) and fire: m.fx.quench(fire); fire=null
+	if (gone>15. or depth()>hs.y*2.) and smoke: m.fx.quench(smoke); smoke=null
 	if kind=="boat" and gone>6.: global_position.y-=dt*.5*hs.y; if gone>13.: scrap(); return
 	if gone>40. or gone>18. and (m.cam.is_position_behind(global_position) or global_position.distance_to(m.focus)>120.): scrap()
 func scrap()->void:
 	for q in [fire,smoke]: if q: m.fx.quench(q)
 	for b in bits: b[0].queue_free()
 	bits=[]; fire=null; smoke=null; m.vehicles.erase(self); queue_free()
+# ---------- wings, tail, nose and rotor are solid too, while he flies or drives it ----------
+static var WINGS:Dictionary={}
+var wings:=[]; var spread:=false
+static func parts(n:String)->Array: # the corners of each part that sticks out of the body
+	if WINGS.is_empty(): WINGS=JSON.parse_string(FileAccess.get_file_as_string("res://models/w_wings.json"))
+	if not WINGS.has(n): return []
+	var o:=[]; for h in WINGS[n].hulls: var P:=PackedVector3Array(); for p in h: P.append(Vector3(p[0],p[1],p[2])); o.append(P)
+	var r:Array=WINGS[n].rotor
+	if r: var P:=PackedVector3Array(); for i in 24: P.append(Vector3(r[0]+cos(TAU*(i/2)/12.)*r[3],r[1]+(.08 if i%2 else -.08),r[2]+sin(TAU*(i/2)/12.)*r[3])); o.append(P)
+	return o
+static func room(n:String)->Vector3: # half of the space the whole thing needs
+	var s:Vector3=D[n][2]; for P in parts(n): for p in P: s=Vector3(maxf(s.x,absf(p.x)),maxf(s.y,p.y*.5),maxf(s.z,absf(p.z)))
+	return s
+func fold()->void: spread=false; for c in wings: c.disabled=true
+func unfold()->void:
+	if wings.is_empty(): for P in parts(id): var sh:=ConvexPolygonShape3D.new(); sh.points=P; var c:=CollisionShape3D.new(); c.shape=sh; c.disabled=true; add_child(c); wings.append(c)
+	if wings.is_empty(): return
+	for c in wings: c.transform=vis.transform
+	if spread or Engine.get_physics_frames()%5: return
+	var q:=PhysicsShapeQueryParameters3D.new(); q.collision_mask=collision_mask; q.exclude=[get_rid()]; var sp:=get_world_3d().direct_space_state
+	for c in wings: q.shape=c.shape; q.transform=c.global_transform; if not sp.intersect_shape(q,1).is_empty(): return # not before there is room for all of it
+	spread=true; for c in wings: c.disabled=false
+# on a slope it lies the way the ground lies, with its wheels on it
+var gp:=0.; var gr:=0.; var gy:=0.
+func lie(dt:float)->void:
+	var a:=0.; var b:=0.; var y:=0.
+	if kind!="boat" and not flying and is_on_floor():
+		var o:=global_position; var h:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o+Vector3(0,.8,0),o-Vector3(0,hs.z*1.4+.4,0),1|64,[get_rid()]))
+		if h and h.normal.y>.55:
+			var n:Vector3=global_basis.inverse()*h.normal; a=atan2(n.z,n.y); b=-atan2(n.x,n.y) if kind!="bike" else 0.; y=clampf(h.position.y-o.y,-hs.z*1.2,0.)*smoothstep(.03,.12,absf(a)+absf(b))
+	var k:=1.-exp(-dt*9.); gp=lerpf(gp,a,k); gr=lerpf(gr,b,k); gy=lerpf(gy,y,k)
 func look(dt:float)->void:
-	vis.rotation=Vector3(pit,0,roll*(1. if flying or kind=="bike" else 1.)); 
+	lie(dt); vis.rotation=Vector3(pit+gp,0,roll+gr); vis.position.y=gy+(hs.x*sin(clampf(absf(roll)-.7,0.,1.))*1.2 if wetv and kind=="bike" else 0.)
 	for w in wheels: w.rotate_object_local(Vector3.RIGHT,speed*dt/wr)
 	var on:=1. if driver or flying else 0.; idle=lerpf(idle,on,1-exp(-dt*1.2))
 	for r in rot: r.rotate_object_local(Vector3.UP if r.name.begins_with("rotor") else (Vector3.RIGHT if r.name.begins_with("tail") else Vector3.BACK),idle*dt*24.)
@@ -211,8 +275,15 @@ func look(dt:float)->void:
 func _physics_process(dt:float)->void:
 	if wreck: wrecked(dt); return
 	if burn>0.: burn-=dt; if burn<=0.: explode(); return
-	if driver: look(dt); return
+	if driver: look(dt); unfold(); return
 	var far:=global_position.distance_squared_to(m.focus)
+	if kind!="boat" and global_position.y<m.world.WL+.2 and ai!="orbit" and depth()>.06:
+		if far>200.*200. and sunk>20.: scrap(); return
+		if afloat_or_under():
+			ai=""; flying=false; if knock!=Vector3.ZERO: speed=knock.dot(global_basis.z); vy=knock.y; knock=Vector3.ZERO
+			if sunk<14. or not is_on_floor(): soak(dt)
+			else: sunk+=dt; if sunk>150. and far>1600.: scrap(); return
+			look(dt); return
 	if knock.length()>.6:
 		velocity=knock; rotate_y(spin*dt); knock.x*=1-dt*1.6; knock.z*=1-dt*1.6; knock.y-=24.*dt; spin*=1-dt; move_and_slide()
 		if is_on_floor(): knock.y=0; knock*=1-dt*1.5

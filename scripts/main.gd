@@ -211,6 +211,7 @@ func warm()->void:
 		if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(q): AudioServer.register_stream_as_sample(q); await get_tree().process_frame
 	# look round the real city once, then time it and choose the quality this phone can hold
 	for i in 8: if Time.get_ticks_msec()-began<30000 and not started: cam.position=Vector3(0,6,90); cam.basis=Basis(Vector3.UP,i*TAU/8.); await get_tree().process_frame
+	for i in 4: if Time.get_ticks_msec()-began<31000 and not started: cam.position=Vector3(60,-4. if i<3 else 3.,493); cam.basis=Basis(Vector3.UP,PI/2.); await get_tree().process_frame # and once under the water
 	if not hud.fixed_quality and not started:
 		for t in range(2,-1,-1):
 			if started: break
@@ -322,6 +323,7 @@ func clear_wanted()->void:
 	for x in npcs.duplicate(): if x.cop and not x.fixed and x.global_position.distance_to(focus)>40: remove_npc(x)
 	if heli: vehicles.erase(heli); heli.queue_free(); heli=null
 func cop_shot(from:Vector3,_x)->void:
+	if headin and swimming: return # nobody can see him down there
 	var to:=focus+Vector3(randf_range(-.5,.5),1.2+randf_range(-.4,.6),randf_range(-.5,.5)); tracer(from,to,Color(1,.9,.6)); sfx("gun",-12,randf_range(.8,1.)); spark(to); if randf()<.35: sfx("ping",-10,randf_range(.8,1.3)); hud.untouch()
 func police(dt:float)->void:
 	siren.volume_db=-12; var ch_:=0; for v in vehicles: if v.ai=="chase": ch_+=1
@@ -365,6 +367,7 @@ func select_gun(i:int)->void:
 	ch.gun=guns[i] if i>=0 else null; if i>=0: ch.gun_kind=GUNS[i][1]
 	hud.gun_label(); sfx("reload" if i>=0 else "click",-5)
 func shoot()->void:
+	if swimming and not veh: return # both hands are busy
 	if gun_i<0: return # a gun only comes out when he picks one
 	if gun_t>0 or veh and veh.kind=="car" and not veh.flying and false: return
 	var g=GUNS[gun_i]; gun_t=g[2]; ch.shot=1.; sfx(g[4],-3 if gun_i!=5 else -9,randf_range(.92,1.08)); shake=maxf(shake,.05+.1*float(gun_i in [2,3,4]))
@@ -383,7 +386,13 @@ func shoot()->void:
 		var rq:=PhysicsRayQueryParameters3D.create(o+dd*(arm_len*.8 if not veh else 0.),o+dd*260.,1|2|4|64,skip); var h:=get_world_3d().direct_space_state.intersect_ray(rq); var e:Vector3=h.position if h else o+dd*200.
 		# from the barrel to that point there may be a pole or a car in between
 		var h2:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mz,e+(e-mz).normalized()*.3,1|2|4|64,skip)); if h2: h=h2; e=h2.position
+		var sp_:=into_water(mz,e)
+		if sp_!=Vector3.INF: fx.bullet(mz,sp_,Color(1,.82,.4),func(): burst(sp_+Vector3(0,.05,0),Color(.92,.98,1,.85),10,5.,.05,.5,-12.); fx.wave_ring(sp_+Vector3(0,.05,0),.2)); continue
 		fx.bullet(mz,e,Color(1,.82,.4),struck.bind(h.collider if h else null,e,dd,h.normal if h else Vector3.UP,3 if gun_i==3 else 1))
+# where a shot meets the water, if it does before it meets anything else
+func into_water(a:Vector3,e:Vector3)->Vector3:
+	if a.y<world.WL or e.y>world.WL or a.y-e.y<.01: return Vector3.INF
+	var q:=a.lerp(e,(a.y-world.WL)/(a.y-e.y)); return q if world.on_water(q) else Vector3.INF
 # bullets fly past his own car and his family
 func spared()->Array:
 	var o:=[]; if veh: o.append(veh.get_rid())
@@ -398,11 +407,12 @@ func struck(o,e:Vector3,dd:Vector3,n:Vector3,power:int)->void:
 func rocket(a:Vector3,o:Vector3,d:Vector3)->void:
 	var skip:=spared(); var S_:=get_world_3d().direct_space_state; var h:=S_.intersect_ray(PhysicsRayQueryParameters3D.create(o+d*(arm_len*.8 if not veh else 0.),o+d*220.,1|2|4|64,skip)); var e:Vector3=h.position if h else o+d*160.
 	var h2:=S_.intersect_ray(PhysicsRayQueryParameters3D.create(a,e+(e-a).normalized()*.3,1|2|4|64,skip)); if h2: h=h2; e=h2.position
+	var sp_:=into_water(a,e); if sp_!=Vector3.INF: e=sp_; h={}
 	var mi:=MeshInstance3D.new(); if not rocket_m: rocket_m=SphereMesh.new(); rocket_m.radius=.16; rocket_m.height=.32
 	mi.mesh=rocket_m; mi.material_override=flame; mi.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); mi.global_position=a; var sm:CPUParticles3D=fx.burner("trail",mi,Vector3.ZERO); var tw:=create_tween(); tw.tween_property(mi,"global_position",e,a.distance_to(e)/95.); tw.tween_callback(func(): fx.quench(sm); rocket_end(e,h.collider if h else null,mi))
 var rocket_m:SphereMesh
 func rocket_end(e:Vector3,o,mi)->void:
-	boom(e); mi.queue_free()
+	boom(e); mi.queue_free(); if world.wet_at(e): splash(e,4.)
 	if is_instance_valid(o) and o is Vehicle and not o.wreck: o.explode()
 # ---------- people & lines ----------
 func greet(x)->void:
@@ -431,6 +441,7 @@ func use()->void:
 	for v in vehicles: var d:float=maxf(0.,v.global_position.distance_to(pl.global_position)-(v.hs.z*.6)); if d<bd: bd=d; b=v
 	if b: enter(b)
 func enter(v:Vehicle)->void:
+	swimming=false; climb=-1.; if v.kind!="boat" and v.depth()>v.hs.y: v.flying=true; v.vy=9.; sfx("whoosh") # out of the water it flies
 	if v==heli: heli=null
 	if son and is_instance_valid(son) and son.follow: son.board(v)
 	if v.ai=="traffic" and v.cops==0: hud.toast("Citizen: Le jao Bhai, aapki hi gaadi hai!"); speak(null,"take_m",true)
@@ -441,8 +452,8 @@ func enter(v:Vehicle)->void:
 func loopit(s)->void: s.loop_mode=AudioStreamWAV.LOOP_FORWARD; s.loop_end=int(s.get_length()*s.mix_rate)
 func leave()->void:
 	beam.visible=false; world.water.set_shader_parameter("wk",Vector3.ZERO)
-	var v:=veh; v.nitro=false; v.full=1.; var side:=v.global_basis.x*(v.hs.x+.9); if v.kind=="boat": side=ashore(v,side)
-	v.driver=false; veh=null; pl.global_position=v.global_position+side+Vector3(0,.3,0); pl.rotation=Vector3(0,v.rotation.y,0); pl.collision_layer=8; pl.collision_mask=1|4|32|64; pl.visible=true; ch.scale=Vector3.ONE; vy=0; pl.reset_physics_interpolation(); ch.pose="idle"; dist=4.6; engine.stop(); hud.vehicle(null); if v.kind=="car": sfx("cardoor",-3,.94)
+	var v:=veh; v.nitro=false; v.full=1.; var side:=ashore(v,v.global_basis.x*(v.hs.x+.9)) if v.kind=="boat" else beside(v,1.)
+	v.driver=false; v.fold(); veh=null; pl.global_position=v.global_position+side+Vector3(0,.3,0); pl.rotation=Vector3(0,v.rotation.y,0); pl.collision_layer=8; pl.collision_mask=1|4|32|64; pl.visible=true; ch.scale=Vector3.ONE; vy=0; pl.reset_physics_interpolation(); ch.pose="idle"; dist=4.6; engine.stop(); hud.vehicle(null); if v.kind=="car": sfx("cardoor",-3,.94)
 	if gun_i>=0: guns[gun_i].visible=true
 	if son and is_instance_valid(son) and son.car: son.alight(v)
 	if v.global_position.y>4.: airpose=1.; vy=v.vy*.5; fell=0.; airt=.2; pl.velocity=v.global_basis.z*v.speed*.5
@@ -470,17 +481,38 @@ func call_boat(n:String)->void:
 		if best!=null: break
 	if best==null: hud.toast("No open water here"); return
 	poof(p0+Vector3.UP); var v:=spawn(n,best,ry); teleport(best+Vector3(0,.3,0)); enter(v); sfx("splash",-3); hud.toast("%s: you are at the wheel"%v.label()); trim()
+# an open place near him under the sky, on firm ground, as long and as wide as this vehicle
+func parking(hs:Vector3):
+	var S_:=get_world_3d().direct_space_state; var p0:=pl.global_position; var a0:=pl.rotation.y; var q:=PhysicsShapeQueryParameters3D.new(); var bx:=BoxShape3D.new(); bx.size=hs*2.+Vector3(.5,-.1,.5); q.shape=bx; q.collision_mask=1|4|32|64
+	for r in [3.,6.,10.,15.,21.,28.,36.,46.,60.,80.]:
+		for i in 12:
+			var a:=a0+float((i+1)/2)*(1. if i%2 else -1.)*PI/6.; var p=p0+Vector3(sin(a),0,cos(a))*(r+hs.z); if world.IN.has_point(Vector2(p0.x,p0.z)) and world.on_water(p): continue
+			var h:=S_.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x,p0.y+75.,p.z),Vector3(p.x,-1.,p.z),1|4|32)); if not h or h.normal.y<.95 or h.position.y>p0.y+.8 or h.position.y<-.3 or h.collider is Vehicle: continue
+			for t in [PI/2.,0.]:
+				q.transform=Transform3D(Basis(Vector3.UP,a+t),Vector3(p.x,h.position.y+hs.y+.3,p.z)); if S_.intersect_shape(q,1).is_empty(): return Transform3D(Basis(Vector3.UP,a+t),Vector3(p.x,h.position.y+.35,p.z))
+	if not world.IN.grow(90.).has_point(Vector2(p0.x,p0.z)): return null
+	var b:=Vector2i(clampi(roundi((p0.x+280.)/70.),0,8),clampi(roundi(p0.z/70.),0,6)); return Transform3D(Basis(),nd(b)+Vector3(0,.4,0))
+# where one can stand beside a vehicle without being in a wall
+func beside(v:Vehicle,sd:float)->Vector3:
+	var S_:=get_world_3d().direct_space_state; var o:=v.global_position+Vector3(0,maxf(v.hs.y,.9),0); var X:=v.global_basis; var q:=PhysicsShapeQueryParameters3D.new(); var k:=CapsuleShape3D.new(); k.radius=.34; k.height=1.7; q.shape=k; q.collision_mask=1|4|32|64; q.exclude=[v.get_rid()]
+	for c in [X.x*sd*(v.hs.x+.9),X.x*sd*(v.hs.x+.9)-X.z*v.hs.z*.6,X.x*sd*(v.hs.x+.9)+X.z*v.hs.z*.6,-X.x*sd*(v.hs.x+.9),-X.z*(v.hs.z+.9),X.z*(v.hs.z+.9)]:
+		var p:Vector3=v.global_position+c; if not S_.intersect_ray(PhysicsRayQueryParameters3D.create(o,Vector3(p.x,o.y,p.z),1|32,[v.get_rid()])).is_empty(): continue
+		q.transform.origin=p+Vector3(0,1.3,0); if S_.intersect_shape(q,1).is_empty(): return c
+	return Vector3(0,v.hs.y*2.+.2,0)
 func summon(n:String,gold:=false)->void:
 	if Vehicle.D[n][1]=="boat": call_boat(n); return
 	if veh: leave()
-	var f:=pl.global_basis.z; var d=3.+Vehicle.D[n][2].z; var p=pl.global_position+f*d; p.y=maxf(p.y,0.)+.6; var v:=spawn(n,p,pl.rotation.y+PI/2,"" if n!="fighter" else "8a9098",gold); poof(p+Vector3.UP); sfx("whoosh"); hud.toast("%s has arrived"%v.label())
+	var X=null if swimming or world.wet_at(pl.global_position) else parking(Vehicle.room(n))
+	if X==null: # there is no road here: it comes flying, and he is in it at once
+		var w_:=spawn(n,pl.global_position+Vector3(0,4.5,0),pl.rotation.y,"" if n!="fighter" else "8a9098",gold); sfx("whoosh"); enter(w_); w_.flying=true; w_.vy=5.; hud.toast("%s has arrived"%w_.label()); trim(); return
+	var p:Vector3=X.origin; var v:=spawn(n,p,X.basis.get_euler().y,"" if n!="fighter" else "8a9098",gold); poof(p+Vector3.UP); sfx("whoosh"); hud.toast("%s has arrived"%v.label())
 	trim()
 func trim()->void:
 	var extra:=[]; for q in vehicles: if q.ai=="" and q!=veh and q.global_position.distance_to(focus)>160: extra.append(q)
 	if vehicles.size()>56 and extra.size(): vehicles.erase(extra[0]); extra[0].queue_free()
 func teleport(p:Vector3)->void:
 	if veh: leave()
-	seated=false; pl.global_position=p; vy=0; focus=p; ch.fresh(); pl.velocity=Vector3.ZERO; pl.reset_physics_interpolation(); arm_len=dist; sfx("whoosh"); poof(p+Vector3.UP)
+	seated=false; climb=-1.; pl.global_position=p; vy=0; focus=p; ch.fresh(); pl.velocity=Vector3.ZERO; pl.reset_physics_interpolation(); arm_len=dist; sfx("whoosh"); poof(p+Vector3.UP)
 # ---------- sky race ----------
 func start_race()->void:
 	for r in race: r.queue_free()
@@ -543,10 +575,10 @@ func _physics_process(dt:float)->void:
 		if absf(veh.speed)>7. and focus.y<3.: for x in npcs.duplicate(): if not x.dead and not x.fam and x.global_position.distance_to(focus+veh.global_basis.z*veh.hs.z*.5*signf(veh.speed))<veh.hs.x+1.3: x.die(veh.global_basis.z*veh.speed*.55+Vector3(0,6,0)); sfx("thud",-2.,randf_range(.9,1.1))
 		engine_note(dt,inp.y,P.call("up") or P.call("dn"))
 		beam.visible=world.night>.3 or world.dk>.6; beam.light_energy=7.; var vb:=veh.global_basis; beam.global_position=veh.global_position+vb.z*(veh.hs.z+.1)+Vector3(0,.75,0); beam.global_basis=Basis.looking_at((vb.z-vb.y*.13).normalized(),Vector3.UP)
+	elif climb>=0. or in_deep(): swim(dt,inp,P.call("up") and not hud.phone_open,(P.call("dn") or hud.diving) and not hud.phone_open)
 	else: walk(dt,inp,upnow,P.call("dn") or hud.running or inp.length()>1.05,fire)
 	focus=veh.global_position if veh else pl.global_position
 	police(dt); ambience(dt); crowd(dt); zones(dt); if race_i>=0: race_tick(dt)
-	ch.position.y=0. if veh else lerpf(ch.position.y,world.wave(focus.x,focus.z)-.05 if focus.y<-.55 and pl.is_on_floor() and world.on_water(focus) else 0.,1.-exp(-dt*8.))
 	var wetnow:bool=world.weather in ["rain","storm"]
 	if wetnow and not rainp.playing: rainp.play()
 	if not wetnow and rainp.playing: rainp.stop()
@@ -572,16 +604,88 @@ func wake(dt:float)->void: # tells the water where his boat is
 	var on:=0. if veh.flying else clampf(veh.speed/(veh.most()*.45),0.,1.); wk=Vector3(lerpf(wk.x,on,1.-exp(-dt*2.5)),veh.hs.x,lerpf(wk.z,-veh.steer*.35*clampf(absf(veh.speed)/20.,0.,1.),1.-exp(-dt*1.5))); var f:Vector3=veh.global_basis.z; var o:Vector3=veh.global_position-f*veh.hs.z*.92
 	world.water.set_shader_parameter("wk",wk); world.water.set_shader_parameter("wake",Vector4(o.x,o.z,f.x,f.z))
 var dived:=false; var jbuf:=0.; var was_up:=false; var airt:=0.; var jumping:=false; var fell:=0.
+var wade:=0.
+# ---------- in the water ----------
+var swimming:=false; var climb:=-1.; var climb_a:=Vector3.ZERO; var climb_b:=Vector3.ZERO; var stroke:=0.; var breath:=0.; var headin:=false; var divein:=false; var hop:=0.
+# the ground under a place in the water
+func bottom(p:Vector3,skip:=[])->float:
+	var h:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3(0,1.,0),Vector3(p.x,Deep.BED-2.,p.z),1|4,[pl.get_rid()]+skip)); return h.position.y if h else Deep.BED
+func in_deep()->bool: # too deep to stand?
+	if climb>=0.: return true
+	var p:=pl.global_position
+	if not world.wet_at(p): swimming=false; return false
+	var L:float=world.level(p); var g:=bottom(p); var was:=swimming
+	swimming=(L-g>1.42 and L-p.y>(.95 if not was else .4)) or was and L-g>1.2
+	if swimming and not was: # in he goes
+		seated=false; jumping=false; stroke=0.; var k:=clampf(.7+absf(minf(pl.velocity.y,0.))*.09,.7,2.6); splash(p,k); vy=clampf(pl.velocity.y*.55,-13.,1.); ch.busy=0.; ch.land=0.; airt=0.; dived=false; divein=false; shake=maxf(shake,k*.05)
+		if gun_i>=0: for g_ in guns: g_.visible=false
+	elif was and not swimming: vy=-.4; airt=0.; fell=0.; if gun_i>=0: guns[gun_i].visible=true
+	return swimming
+func swim(dt:float,inp:Vector2,up:bool,down:bool)->void:
+	if climb>=0.: climbing(dt); return
+	var fw:=Vector3(-sin(yaw),0,-cos(yaw)); var rt:=Vector3(cos(yaw),0,-sin(yaw)); var mv:=fw*inp.y+rt*inp.x; if mv.length()>1.: mv=mv.normalized()
+	var p:=pl.global_position; var L:float=world.level(p); var go:=mv.length(); var crawl:=clampf(Vector2(pl.velocity.x,pl.velocity.z).length()/2.2,0.,1.); var rest:=L-lerpf(1.5,1.2,crawl); var deep_:=rest-p.y
+	var top:=deep_<.45 and not down; var sp:=lerpf(1.6,4.8,go) if top else lerpf(1.4,3.9,go); var want:=0.
+	divein=(divein or down) and not top # he went down because he wanted to; whoever just fell in comes up by himself
+	if top: want=clampf((rest-p.y)*7.,-2.4,2.4)
+	elif not divein: want=2.6
+	else: want=(-2.7 if down else (3. if up else clampf(sin(pitch)*inp.y*4.2,-2.6,2.6)+(.45 if go<.1 else .12)))
+	if deep_<0. and vy<want and not top: want=minf(want,0.)
+	vy=lerpf(vy,want,1.-exp(-dt*(6. if top and absf(vy)<4. else 3.2))); if p.y+vy*dt>rest+.05 and vy>0.: vy=(rest+.05-p.y)*4.
+	var hv:=Vector3(pl.velocity.x,0,pl.velocity.z).lerp(mv*sp,1.-exp(-dt*2.6)); pl.velocity=hv+Vector3(0,vy,0); pl.move_and_slide(); var mo:=pl.global_position-p; var mx:=(hv.length()+absf(vy))*dt+.07; if mo.length()>mx: pl.global_position=p+mo.normalized()*mx # something that sinks beside him pushes him gently, not with a jerk
+	vy=clampf(vy,pl.velocity.y-6.,pl.velocity.y+6.)
+	if go>.1: pl.rotation.y=lerp_angle(pl.rotation.y,atan2(mv.x,mv.z),1.-exp(-dt*4.5))
+	pl.rotation.x=0.; pl.rotation.z=0.; var v:=hv.length(); ch.spd=0.; ch.airv=0.; ch.land=0.; ch.sspd=v; ch.dip=0. if top else clampf(atan2(vy,maxf(v,.5)),-1.2,1.2); ch.pose=("crawl" if v>.7 else "tread") if top else ("dive" if v>.5 or absf(vy)>1. else "tread")
+	ch.bank=Vector2.ZERO; if ch.gun: ch.gun.visible=false
+	ch.animate(dt)
+	if ch.stroked: # one arm goes in
+		ch.stroked=false; if top: var q:=pl.global_position+pl.global_basis.z*.85+pl.global_basis.x*.3*ch.side_; burst(Vector3(q.x,L+.03,q.z),Color(.93,.99,1,.8),9,1.9,.03,.42); step_water(-13.)
+	if top and v>1.2 and randf()<dt*9.: var q:=pl.global_position-pl.global_basis.z*.95; burst(Vector3(q.x,L+.02,q.z),Color(.93,.99,1,.7),7,1.7,.03,.4) # his feet
+	stroke-=dt
+	if stroke<=0.: stroke=.8; if top and v<=1.2: world.deep.ripple(Vector3(p.x,L+.03,p.z),.1)
+	breath-=dt; if not top and breath<=0.: breath=randf_range(.5,1.1); world.deep.bubbles(pl.global_position+pl.global_basis.z*.7+Vector3(0,1.1,0),4)
+	if deep_<.7 and (go>.35 and pl.is_on_wall() or up): climb_out(L,go>.1)
+func step_water(db:float)->void: sfx("step_water%d"%(randi()%5),db,randf_range(.85,1.))
+# a quay, a pier or a deck within reach: he pulls himself up
+func climb_out(L:float,_push:bool)->void:
+	var f:=pl.global_basis.z; var S_:=get_world_3d().direct_space_state; var p:=pl.global_position
+	for r in [.75,1.05]:
+		var h:=S_.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x,L+1.9,p.z)+f*r,Vector3(p.x,L-.3,p.z)+f*r,1|4,[pl.get_rid()]))
+		if not h or h.normal.y<.7 or h.position.y<L+.05: continue
+		var q:=PhysicsShapeQueryParameters3D.new(); var k:=CapsuleShape3D.new(); k.radius=.3; k.height=1.7; q.shape=k; q.collision_mask=1|4|64; q.transform.origin=h.position+Vector3(0,1.02,0)+f*.05
+		if not S_.intersect_shape(q,1).is_empty(): continue
+		climb=0.; hop=0.; climb_a=p; climb_b=h.position+f*.05+Vector3(0,.03,0); step_water(-6.); return
+# he stands between the water and the railing: over it he goes, one hand on the top
+func vault(mv:Vector3)->void:
+	var p:=pl.global_position; var s_:float=world.shore(p); if s_<-1. or s_>1.5 or p.y<-1. or p.y>.6: return
+	var d:=mv.normalized(); var S_:=get_world_3d().direct_space_state; if S_.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3(0,.6-p.y,0),p+Vector3(0,.6-p.y,0)+d*1.1,1)).is_empty(): return
+	var to:=p+d*1.7; if world.shore(to)>-1. or not S_.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3(0,1.5-p.y,0),Vector3(to.x,1.5,to.z),1|4|64,[pl.get_rid()])).is_empty(): return
+	var q:=PhysicsShapeQueryParameters3D.new(); var k:=CapsuleShape3D.new(); k.radius=.32; k.height=1.7; q.shape=k; q.collision_mask=1|4|64; q.transform.origin=Vector3(to.x,1.05,to.z); if not S_.intersect_shape(q,1).is_empty(): return
+	climb=0.; hop=.75; climb_a=p; climb_b=Vector3(to.x,.03,to.z)
+func climbing(dt:float)->void:
+	climb+=dt/.8; var a:=smoothstep(0.,.7,climb); var b:=smoothstep(.45,1.,climb); pl.global_position=Vector3(lerpf(climb_a.x,climb_b.x,b),lerpf(climb_a.y,climb_b.y,a)+sin(PI*minf(climb,1.))*hop,lerpf(climb_a.z,climb_b.z,b)); pl.velocity=Vector3.ZERO; vy=0.; ch.spd=0.; ch.climb=climb; ch.pose="climb"; ch.animate(dt)
+	if climb>=1.: climb=-1.; swimming=false; airt=0.; ch.pose="idle"; if gun_i>=0: guns[gun_i].visible=true
+func splash(p:Vector3,k:float)->void: world.deep.splash(p,k)
+# the car has gone under: he and his son come out of it by themselves
+func swim_out()->void:
+	var v:=veh; if not v: return
+	leave(); var a_:Vector3=v.global_position+v.global_basis.x*(v.hs.x+.75); a_.y=maxf(world.level(a_)-1.9,bottom(a_)+.1); pl.global_position=a_; pl.reset_physics_interpolation(); vy=1.; swimming=true; ch.pose="tread"; divein=false
+	if gun_i>=0: guns[gun_i].visible=false
+	if son and is_instance_valid(son): son.global_position=v.global_position-v.global_basis.x*(v.hs.x+.75); son.global_position.y=pl.global_position.y+.5; son.swims=true; son.reset_physics_interpolation()
+	hud.toast("%s has gone under"%v.label())
+# the picture goes below the surface, or comes up again
+func dipped(on:bool)->void:
+	headin=on; amb.river.pitch_scale=.45 if on else 1.; if started: step_water(-9. if on else -7.)
 func walk(dt:float,inp:Vector2,held:bool,run:bool,fire:bool)->void:
 	if seated and (inp.length()>.25 or jbuf>0. or fire): seated=false; jbuf=0.; pl.global_position+=pl.global_basis.z*1.+Vector3(0,.35,0); pl.reset_physics_interpolation()
 	if seated:
 		pl.velocity=Vector3.ZERO; vy=0.; ch.spd=0.; ch.pose="throne"; if ch.gun: ch.gun.visible=false
 		ch.animate(dt); return
 	var fw:=Vector3(-sin(yaw),0,-cos(yaw)); var rt:=Vector3(cos(yaw),0,-sin(yaw)); var mv:=(fw*inp.y+rt*inp.x); if mv.length()>1.: mv=mv.normalized()
-	var sp:=9.5 if run else 4.2; var fl:=pl.is_on_floor()
+	var sp:=9.5 if run else 4.2; var fl:=pl.is_on_floor(); wade=clampf(world.level(pl.global_position)-pl.global_position.y,0.,1.3) if world.wet_at(pl.global_position) else 0.; sp=lerpf(sp,minf(sp,2.),clampf(wade/1.,0.,1.))
 	if fl:
 		if airt>.12 or jumping: # landing: knees give a little, and dust flies after a big drop
-			var wetf=world.surface(pl.global_position)=="water"; sfx("splash" if wetf else "land",lerpf(-12.,-2.,clampf(-fell/14.,0.,1.)),randf_range(.95,1.05))
+			var wetf:=wade>.1; sfx("splash" if wetf else "land",lerpf(-12.,-2.,clampf(-fell/14.,0.,1.)),randf_range(.95,1.05))
 			var go:=Vector2(pl.velocity.x,pl.velocity.z).length()
 			if fell<-15. and gun_i<0: # from high up: he rolls on if he is moving, and otherwise lands on one knee, fist on the ground
 				ch.touchdown("roll" if go>2.5 or mv.length()>.3 else "kneel"); shake=.35; sfx("thud",-3.,.8)
@@ -596,28 +700,33 @@ func walk(dt:float,inp:Vector2,held:bool,run:bool,fire:bool)->void:
 	# one press is one jump. A press just before landing, or just after stepping off an edge, still counts
 	if jbuf>0. and not jumping and (fl or airt<.12): vy=9.2; fl=false; jumping=true; jbuf=0.; airt=0.; fell=0.; ch.land=0.; sfx("jump",-7,randf_range(.96,1.05))
 	var below:=99.
+	var sea_b:=false
 	if not fl and vy<-9.6: # how far is the ground, and what is he doing with his body on the way down
-		var hg:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pl.global_position+Vector3(0,.4,0),pl.global_position-Vector3(0,60,0),1|4|32,[pl.get_rid()])); if hg: below=pl.global_position.y-hg.position.y
+		var hg:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pl.global_position+Vector3(0,.4,0),pl.global_position-Vector3(0,60,0),1|4|32|256,[pl.get_rid()])); if hg: below=pl.global_position.y-hg.position.y; sea_b=hg.collider.collision_layer==256
+	if not fl and vy<0. and below<-vy*dt and not sea_b: vy=-(below+.03)/dt # the last bit of a fast fall ends on the ground, not in it
 	var diving:=not fl and vy<-9.6 and below>maxf(3.4,-vy*.42); if diving: dived=true
 	if fl or vy>0.: dived=false
 	if ch.busy>0.: mv=pl.global_basis.z*(.75 if ch.how=="roll" else 0.); sp=6.5; jbuf=0. # finishes the landing first
 	if diving: sp=13.
-	var hv:=Vector3(pl.velocity.x,0,pl.velocity.z).lerp(mv*sp,1-exp(-dt*(11. if fl else (1.6 if diving else 4.)))); pl.velocity=Vector3(hv.x,vy,hv.z); pl.move_and_slide()
+	var hv:=Vector3(pl.velocity.x,0,pl.velocity.z).lerp(mv*sp,1-exp(-dt*(11. if fl else (1.6 if diving else 4.)))); var y1:=pl.global_position.y; pl.velocity=Vector3(hv.x,vy,hv.z); pl.move_and_slide()
+	if pl.global_position.y<y1-.12: # squeezed between two cars he stays on the ground instead of being pressed into it
+		var g:=pl.global_position; var hs_:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(g.x,y1+.6,g.z),g,1|32)); if hs_ and hs_.position.y>g.y+.06: pl.global_position.y=hs_.position.y
 	if pl.is_on_wall() and fl and mv.length()>.1: # step up small ledges
 		if not pl.test_move(pl.global_transform.translated(Vector3(0,.42,0)),mv*.35): pl.global_position+=Vector3(0,.42,0)+mv*.12
+		else: vault(mv); if climb>=0.: return
 	var armed:=gun_i>=0 and (fire or aim or gun_t>-1.2)
 	if armed: pl.rotation.y=lerp_angle(pl.rotation.y,yaw+PI,1-exp(-dt*18.))
 	elif mv.length()>.1: pl.rotation.y=lerp_angle(pl.rotation.y,atan2(mv.x,mv.z),1-exp(-dt*12.))
 	pl.rotation.x=0; pl.rotation.z=0; ch.spd=hv.length() if fl else 0.; ch.airv=vy; ch.bank=Vector2(pl.global_basis.x.dot(hv),pl.global_basis.z.dot(hv))/13.; ch.aim_pitch=pitch if armed else -.5; ch.pose="aim" if armed else ("sky" if diving else "reach" if dived and not pl.is_on_floor() else "air" if not pl.is_on_floor() and (jumping or airt>.12) else ("talk" if said>0 else ("boss" if hv.length()<.2 and gun_i<0 else "idle"))); 
-	if hud.phone_open and hud.ph.visible and pl.is_on_floor(): ch.pose="phone"
+	if hud.phone_open and hud.ph.visible and pl.is_on_floor() and wade<.7: ch.pose="phone"
 	if ch.gun: ch.gun.visible=ch.pose!="phone"
 	var lv:=pl.global_basis.inverse()*hv; ch.mdir=Vector2(lv.x,lv.z).normalized() if hv.length()>.3 and armed else Vector2(0,1)
 	ch.animate(dt)
 	if ch.stepped: ch.stepped=false; if fl and hv.length()>.8: step(pl.global_position,true,1.,hv.length()>6.)
-	if world.on_water(pl.global_position) and pl.global_position.y<-.5 and hv.length()>1. and randf()<dt*5.: burst(pl.global_position,Color(.8,.95,1,.8),6,3.,.06,.4); if randf()<.3: sfx("splash",-14)
+	if wade>.05 and hv.length()>1. and randf()<dt*7.: burst(Vector3(pl.global_position.x,world.level(pl.global_position),pl.global_position.z)+hv*.06,Color(.85,.96,1,.8),6,2.4,.05,.4)
 	if pl.global_position.y<-20: teleport(Vector3(0,1,-86))
 func place_cam(dt:float)->void:
-	var t:=drawn+Vector3(0,1.62 if not veh else veh.hs.y*2.+.5,0); var B:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch); var L:=dist
+	var t:=drawn+Vector3(0,1.62 if not veh else veh.hs.y*2.+.5,0); var t0:=t; var sp:=get_world_3d().direct_space_state; var B:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch); var L:=dist
 	if veh:
 		if inp_idle()>1.1 or not started: var s:=signf(veh.speed) if absf(veh.speed)>2. else 0.; if s!=0.: yaw=lerp_angle(yaw,veh.get_global_transform_interpolated().basis.get_euler().y+PI,1-exp(-dt*2.2)); pitch=lerpf(pitch,-.17,1-exp(-dt*1.2))
 		L+=absf(veh.speed)*.035
@@ -627,10 +736,17 @@ func place_cam(dt:float)->void:
 		if hud.ph.visible: t+=B.x*.75; L=minf(L,2.5) # he stands beside the phone screen
 		elif gun_i>=0 or aim: t+=B.x*.62; L=minf(L,1.7 if aim and gun_i==3 else (2.4 if aim else 3.6))
 		else: t+=B.x*.25
-	var e:=t+B.z*L; var rq:=PhysicsRayQueryParameters3D.create(t,e,1); var sp:=get_world_3d().direct_space_state; var h:Dictionary=sp.intersect_ray(rq) if sp else {}
+	if t!=t0 and sp: # the wall beside him keeps the camera on his side of it
+		var n_:=(t-t0).normalized(); var g:=sp.intersect_ray(PhysicsRayQueryParameters3D.create(t0,t+n_*.3,1)); if g: t=t0+n_*maxf(0.,t0.distance_to(g.position)-.3)
+	var sea_:float=world.level(t); var dv:bool=not veh and swimming and climb<0. and drawn.y+1.5<sea_-(.25 if headin else .55); if dv: t.y=minf(t.y,sea_-.5)
+	var e:=t+B.z*L; var rq:=PhysicsRayQueryParameters3D.create(t,e,1); var h:Dictionary=sp.intersect_ray(rq) if sp else {}
 	# a wall pulls the camera in at once, and it slides back out gently
-	var want:=L if not h else maxf(.6,t.distance_to(h.position)-.45); arm_len=want if want<arm_len else lerpf(arm_len,want,1-exp(-dt*7.)); e=t+B.z*arm_len
-	e.y=maxf(e.y,.25 if not world.on_water(e) else world.WL+.34+.2*world.swell); shake=maxf(0,shake-dt*1.6); cam.global_position=e; cam.global_basis=B; cam.h_offset=randf_range(-1,1)*shake*.35; cam.v_offset=randf_range(-1,1)*shake*.35; var fv:=66.+(clampf(absf(veh.speed)*.14,0,18)+(7. if veh.nitro else 0.) if veh else 0.)-(22. if aim and gun_i==3 else 0.); cam.fov=lerpf(cam.fov,fv,1-exp(-dt*5.))
+	var want:=L if not h else maxf(.06,t.distance_to(h.position)-.35); arm_len=want if want<arm_len else lerpf(arm_len,want,1-exp(-dt*7.)); e=t+B.z*arm_len
+	if dv: e.y=clampf(e.y,Deep.BED+.35,world.level(e)-.4) # with him under water
+	else: e.y=maxf(e.y,.25 if not world.on_water(e) else world.level(e)+.32)
+	if sp and e!=t+B.z*arm_len: var g:=sp.intersect_ray(PhysicsRayQueryParameters3D.create(t,e,1)); if g: e=t.lerp(g.position,.85)
+	ch.visible=veh!=null or not started or e.distance_to(t0)>.62 # with a wall right behind him the camera looks past him
+	shake=maxf(0,shake-dt*1.6); cam.global_position=e; cam.global_basis=B; cam.h_offset=randf_range(-1,1)*shake*.35; cam.v_offset=randf_range(-1,1)*shake*.35; var fv:=66.+(clampf(absf(veh.speed)*.14,0,18)+(7. if veh.nitro else 0.) if veh else 0.)-(22. if aim and gun_i==3 else 0.); cam.fov=lerpf(cam.fov,fv,1-exp(-dt*5.))
 var idle_t:=0.; var last:=Vector2.ZERO
 func inp_idle()->float:
 	var n:=Vector2(yaw,pitch); return hud.look_idle if touch else (0. if Input.get_last_mouse_velocity().length()>60. else 2.)

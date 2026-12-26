@@ -79,6 +79,8 @@ func song_box()->Rect2: return Rect2(ov.size.x-90,104 if m.touch else 130,68,60)
 func press(k:String,on:bool)->void:
 	tb[k].on=on; tb[k].queue_redraw()
 	if k=="fire": firing=on; fire_tap=fire_tap or on; return
+	if k=="dn" and m.swimming and not m.veh: diving=on; return # in the water the same button takes him down while it is held
+	diving=diving and k!="dn"
 	if k=="dn": # running: one tap switches it on, the next one off. Held down, he runs until it is let go
 		if on: running=not running; run_t=Engine.get_physics_frames()
 		elif running and Engine.get_physics_frames()-run_t>42: running=false
@@ -87,13 +89,14 @@ func press(k:String,on:bool)->void:
 	if on: held.erase(a); pressed_at[a]=Engine.get_physics_frames(); Input.action_press(a)
 	elif Engine.get_physics_frames()<=pressed_at.get(a,-9)+1: held[a]=true
 	else: Input.action_release(a)
+var diving:=false
 var stk_was:=[Vector2(9,9),-9]; var held:={}; var pressed_at:={}; var fire_tap:=false
 func _physics_process(_dt:float)->void:
 	for k in held.keys(): if Engine.get_physics_frames()>pressed_at[k]+1: held.erase(k); Input.action_release(k)
 # in and out of a vehicle: every finger starts afresh, and the buttons change
 func vehicle(v)->void:
 	for i in btn_ids: press(btn_ids[i],false)
-	btn_ids.clear(); sid=-1; lid=-1; stick=Vector2.ZERO; running=false; tb.dn.on=false; tb.dn.queue_redraw(); stk_was=[Vector2(9,9),-9]
+	diving=false; btn_ids.clear(); sid=-1; lid=-1; stick=Vector2.ZERO; running=false; tb.dn.on=false; tb.dn.queue_redraw(); stk_was=[Vector2(9,9),-9]
 	var f:Control=tb.fire; var at:=Vector2(-420,-206) if v else Vector2(-150,-150); f.offset_left=at.x; f.offset_top=at.y; f.offset_right=at.x+118; f.offset_bottom=at.y+118; dial.visible=v!=null; var dx:=0. if m.touch else -530.; dial.offset_left=dx-68; dial.offset_right=dx+68
 	if v: toast(v.label())
 func gun_label()->void:
@@ -113,6 +116,8 @@ func _process(dt:float)->void:
 		b.l.visible=ok
 	tb.fly.visible=m.veh!=null; tb.fire.visible=m.gun_i>=0; tb.gun.show_icon("gun" if m.gun_i<0 else "nogun"); var dr:bool=m.veh!=null; tb.up.visible=not dr; tb.dn.visible=not dr; for k in DRIVE: tb[k].visible=dr
 	tb.vdn.visible=dr and m.veh.flying; tb.vup.visible=dr and (m.veh.flying or m.veh.kind=="heli")
+	var sw:bool=m.swimming and not m.veh; tb.up.show_icon("swimup" if sw else "jump"); tb.dn.show_icon("dive" if sw else "run"); if not sw and diving: diving=false; tb.dn.on=running; tb.dn.queue_redraw()
+	tb.fire.visible=tb.fire.visible and not sw; tb.gun.visible=not sw
 	if m.veh: tb.fly.show_icon("land" if m.veh.flying else "fly")
 	tb.use.show_icon("exit" if m.veh else (m.zone if m.zone!="" else "car"))
 	tb.talk.visible=m.veh==null
@@ -121,6 +126,7 @@ func _process(dt:float)->void:
 	if m.zone!="" and not m.veh: h={"auction":"join the auction","chai":"drink chai","throne":"sit on the throne","lift":"take the lift","sit":"sit down"}[m.zone]; h=h.capitalize().left(1)+h.substr(1) if m.touch else "E: "+h
 	elif m.veh and not m.touch: h="W: go   Space: up   Shift: down   C: nitro   F: land   E: jump out" if m.veh.flying else "W: go   S: back   Space: brake   C: nitro   F: fly   E: get off" if m.veh.kind=="boat" else "W: gas   S: brake   C: nitro   F: fly   H: horn   E: get out"
 	elif near and not m.touch: h="E: get in"
+	elif sw and not m.touch: h="Space: up and out   Shift: dive"
 	hint.text=h if not phone_open else ""; ov_t-=dt; if stick!=stk_was[0] or sid!=stk_was[1]: stk_was=[stick,sid]; stk.queue_redraw()
 	if ov_t<=0.: ov_t=.066; ov.queue_redraw()
 func captions(dt:float)->void:
@@ -162,6 +168,8 @@ class Rbtn extends Control:
 		match icon:
 			"jump": O(.12,-.84,.2); L([.06,-.48,-.04,.02],.3); L([.06,-.5,.5,-.72,.72,-1.02]); L([.02,-.46,-.42,-.34,-.62,-.66]); L([-.02,.06,.4,.12,.34,.5],.2); L([-.06,.06,-.3,.36,-.68,.42],.2); L([-.5,.92,.5,.92],.12)
 			"run": O(.3,-.84,.2); L([.14,-.46,-.08,.06],.3); L([.12,-.46,.42,-.14,.76,-.3]); L([.08,-.48,-.38,-.48,-.56,-.12]); L([-.04,.08,.36,.3,.28,.86],.2); L([-.1,.08,-.3,.48,-.82,.5],.2)
+			"dive": O(-.1,.62,.2); L([.12,.3,.5,-.3],.3); L([-.02,.42,-.5,.86],.18); L([.5,-.3,.66,-.92],.2); L([-1.,-.1,-.7,-.24,-.4,-.1,-.1,-.24],.13); L([-1.,-.46,-.7,-.6,-.4,-.46,-.1,-.6],.13)
+			"swimup": O(-.42,-.12,.2); L([-.16,.12,.42,.22],.28); L([-.1,.02,.1,-.52,.52,-.34],.17); L([-.95,.6,-.62,.44,-.3,.6,.02,.44,.34,.6,.66,.44,.95,.58],.14); L([-.95,.92,-.62,.76,-.3,.92,.02,.76,.34,.92,.66,.76,.95,.9],.14)
 			"fire": # a bullet
 				draw_set_transform(o,.75,Vector2.ONE); var s:=o; o=Vector2.ZERO; F([-.36,-.12,-.32,-.5,-.18,-.84,0,-1.04,.18,-.84,.32,-.5,.36,-.12]); F([-.36,-.0,.36,-.0,.36,.72,-.36,.72]); F([-.44,.84,.44,.84,.44,1.,-.44,1.]); o=s; draw_set_transform(Vector2.ZERO)
 			"gun": pistol()
@@ -201,7 +209,7 @@ class Overlay extends Control:
 			var pg:PackedVector2Array=lands[i]; for j in pg.size(): pg[j]=(pg[j]-f)*sc
 			for part in Geometry2D.intersect_polygons(pg,dsc):
 				for j in part.size(): part[j]+=c
-				if part.size()>2: draw_colored_polygon(part,green if i<4 else Color("8f9a55"))
+				if part.size()>2 and not Geometry2D.triangulate_polygon(part).is_empty(): draw_colored_polygon(part,green if i<4 else Color("8f9a55"))
 		for q in [[Vector2(0,464),Vector2(0,522)],[Vector2(-304,210),Vector2(-362,210)],[Vector2(0,520),Vector2(0,632)]]: seg(c,R,(q[0]-f)*sc,(q[1]-f)*sc,Color("d9cdb2"),7)
 		seg(c,R,(Vector2(0,632)-f)*sc,(Vector2(0,1240)-f)*sc,Color("b9ad92"),9)
 		for i in 9: seg(c,R,(Vector2(-280+70*i,0)-f)*sc,(Vector2(-280+70*i,420)-f)*sc,Color("d9cdb2"),6)

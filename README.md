@@ -17,12 +17,19 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 |---|---|
 | ![Golden Island](docs/golden-island.jpg) | ![Speedboat](docs/speedboat.jpg) |
 
+| Swimming in the river | A hill in the sea |
+|---|---|
+| ![Swimming](docs/swimming.jpg) | ![Hill](docs/hills.jpg) |
+
 ## What you can do
 - Walk, run and jump, drive cars and bikes, and fly every one of them, plus helicopters and jets
 - Driving buttons as in other racing games: arrows, gas and brake pedals, nitro, horn, and a speed dial; every vehicle has its own top speed, from 208 km/h for the 1938 classic to 504 km/h for the hypercar, before nitro
 - Board a jet ski, a speedboat, a yacht or a river steamer, and steer it over water that never ends
 - Cross Ram Setu, the stone bridge, to the Golden Island with its palace, throne, beach and pier
-- Trees, palms and lamp posts are solid
+- Swim in the river with a proper crawl, dive to the bottom among the fish, and climb out over the bank
+- Cars, bikes and aircraft go into the water for real: they splash, float, fill up and sink, and he swims out
+- Trees, palms, lamp posts and hills are solid, also for wings and rotors
+- People salute when he comes near, and stand still while they do
 - His son rides along in every car, bike, helicopter and plane
 - A fall from the sky looks like one: he lies on the wind, then rolls or lands on one knee
 - Bullets fly straight and can be seen; cars smoke, burn, explode and stay as burnt wrecks
@@ -39,6 +46,7 @@ A 3D open-world game for phones and laptops, made with **Blender** and **Godot 4
 | Move, look | WASD, mouse | left thumb, right side |
 | Jump, run | Space, Shift | picture buttons; the circle alone only walks |
 | Drive, steer a boat | WASD, C for nitro, H for the horn | arrows, pedals, nitro and horn |
+| Swim: up and out, dive | Space, Shift | picture buttons |
 | Enter, fly | E, F | picture buttons |
 | Phone, guns, dialogues | P, Q, M | picture buttons |
 
